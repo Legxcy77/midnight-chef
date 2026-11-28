@@ -1,53 +1,32 @@
-class RawYoloBox {
-  final int classId;
-  final int? secondBestClassId;
-  final double confidence;
-
-  const RawYoloBox({
-    required this.classId,
-    required this.confidence,
-    this.secondBestClassId,
-  });
-}
+import '../models/recipe_models.dart';
+import 'snap_detect_service.dart';
 
 class AmbiguousDetection {
-  final String primaryId;
-  final String secondaryId;
-  final double confidence;
+  final DetectedIngredient rawDetection;
+  final String primaryCanonicalId;
+  final String secondaryCanonicalId;
 
   const AmbiguousDetection({
-    required this.primaryId,
-    required this.secondaryId,
-    required this.confidence,
+    required this.rawDetection,
+    required this.primaryCanonicalId,
+    required this.secondaryCanonicalId,
   });
 }
 
 class ScanEvaluationResult {
-  final Set<String> confirmedIngredientIds;
+  /// รายการแนะนำเบื้องต้นที่ความมั่นใจสูง (ยังไม่ถือเป็น KitchenIngredient จนกว่าผู้ใช้จะกดยืนยัน)
+  final List<DetectedIngredient> highConfidenceDetections;
   final List<AmbiguousDetection> ambiguousItems;
+  final bool requiresManualFallback;
 
   const ScanEvaluationResult({
-    required this.confirmedIngredientIds,
+    required this.highConfidenceDetections,
     required this.ambiguousItems,
+    required this.requiresManualFallback,
   });
 }
 
 class YoloEvaluationService {
-  static const List<String> kClassIdToIngredientId = [
-    'ing_minced_pork',
-    'ing_sliced_pork',
-    'ing_pork_belly',
-    'ing_egg',
-    'ing_cabbage',
-    'ing_chinese_kale',
-    'ing_morning_glory',
-    'ing_onion',
-    'ing_tomato',
-    'ing_garlic',
-    'ing_chili',
-    'ing_spring_onion',
-  ];
-
   static const Map<String, String> kConfusingIngredientFallback = {
     'ing_minced_pork': 'ing_sliced_pork',
     'ing_sliced_pork': 'ing_pork_belly',
@@ -61,51 +40,55 @@ class YoloEvaluationService {
     'ing_spring_onion': 'ing_morning_glory',
   };
 
-  static String mapYoloClassToIngredientId(int classId) {
-    if (classId < 0 || classId >= kClassIdToIngredientId.length) {
-      return 'ing_minced_pork';
-    }
-    return kClassIdToIngredientId[classId];
-  }
-
-  /// แยกผลลัพธ์จาก YOLO ออกเป็น Confirmed (>= 0.70), Top-2 Ambiguous (0.45 - 0.69), และ Discard (< 0.45)
-  static ScanEvaluationResult evaluateDetections(List<RawYoloBox> rawBoxes) {
-    final sorted = List<RawYoloBox>.from(rawBoxes)
+  /// ประเมินผลลัพธ์ดิบจาก YOLO (ห้ามสร้าง KitchenIngredient โดยตรง ต้องให้ UI/ผู้ใช้ยืนยันก่อน)
+  static ScanEvaluationResult evaluateDetections({
+    required List<DetectedIngredient> rawDetections,
+    required IngredientsCatalog catalog,
+    SnapDetectConfig config = const SnapDetectConfig(),
+  }) {
+    final sorted = List<DetectedIngredient>.from(rawDetections)
       ..sort((a, b) => b.confidence.compareTo(a.confidence));
 
-    final Set<String> confirmed = {};
+    final List<DetectedIngredient> highConfidence = [];
     final List<AmbiguousDetection> ambiguous = [];
     final Set<String> seenPrimaryIds = {};
+    bool lowConfidenceSeen = false;
 
-    for (final box in sorted) {
-      final String primaryId = mapYoloClassToIngredientId(box.classId);
+    for (final det in sorted) {
+      final primaryCatalog = catalog.findFreshByYoloClassId(det.yoloClassId);
+      if (primaryCatalog == null) continue;
 
-      if (confirmed.contains(primaryId) || seenPrimaryIds.contains(primaryId)) {
-        continue;
-      }
+      if (seenPrimaryIds.contains(primaryCatalog.id)) continue;
 
-      if (box.confidence >= 0.70) {
-        confirmed.add(primaryId);
-      } else if (box.confidence >= 0.45) {
-        final String secondaryId = box.secondBestClassId != null
-            ? mapYoloClassToIngredientId(box.secondBestClassId!)
-            : (kConfusingIngredientFallback[primaryId] ?? 'ing_minced_pork');
+      if (det.confidence >= config.confirmedThreshold) {
+        highConfidence.add(det);
+        seenPrimaryIds.add(primaryCatalog.id);
+      } else if (det.confidence >= config.fallbackThreshold) {
+        final secondaryCatalog = det.secondBestClassId != null
+            ? catalog.findFreshByYoloClassId(det.secondBestClassId!)
+            : null;
+        final secondaryId = secondaryCatalog?.id ??
+            kConfusingIngredientFallback[primaryCatalog.id] ??
+            'ing_sliced_pork';
 
         ambiguous.add(
           AmbiguousDetection(
-            primaryId: primaryId,
-            secondaryId: secondaryId,
-            confidence: box.confidence,
+            rawDetection: det,
+            primaryCanonicalId: primaryCatalog.id,
+            secondaryCanonicalId: secondaryId,
           ),
         );
-        seenPrimaryIds.add(primaryId);
+        seenPrimaryIds.add(primaryCatalog.id);
+      } else {
+        lowConfidenceSeen = true;
       }
     }
 
     return ScanEvaluationResult(
-      confirmedIngredientIds: confirmed,
+      highConfidenceDetections: highConfidence,
       ambiguousItems: ambiguous,
+      requiresManualFallback:
+          (highConfidence.isEmpty && ambiguous.isEmpty) || lowConfidenceSeen,
     );
   }
 }
-

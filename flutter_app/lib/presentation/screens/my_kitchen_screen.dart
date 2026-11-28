@@ -3,15 +3,13 @@ import '../../domain/models/recipe_models.dart';
 
 class MyKitchenScreen extends StatefulWidget {
   final IngredientsCatalog catalog;
-  final Set<String> initialPantryIds;
-  final Set<String> initialEquipmentIds;
-  final void Function(Set<String> pantryIds, Set<String> equipmentIds) onSave;
+  final UserKitchenProfile initialProfile;
+  final void Function(UserKitchenProfile updatedProfile) onSave;
 
   const MyKitchenScreen({
     super.key,
     required this.catalog,
-    required this.initialPantryIds,
-    required this.initialEquipmentIds,
+    required this.initialProfile,
     required this.onSave,
   });
 
@@ -22,12 +20,15 @@ class MyKitchenScreen extends StatefulWidget {
 class _MyKitchenScreenState extends State<MyKitchenScreen> {
   late Set<String> _selectedPantry;
   late Set<String> _selectedEquipment;
+  late Set<String> _selectedDietaryBlacklist;
 
   @override
   void initState() {
     super.initState();
-    _selectedPantry = Set<String>.from(widget.initialPantryIds);
-    _selectedEquipment = Set<String>.from(widget.initialEquipmentIds);
+    _selectedPantry = Set<String>.from(widget.initialProfile.pantryIds);
+    _selectedEquipment = Set<String>.from(widget.initialProfile.equipmentIds);
+    _selectedDietaryBlacklist =
+        Set<String>.from(widget.initialProfile.dietaryRestrictions);
   }
 
   void _handleSave() {
@@ -40,7 +41,14 @@ class _MyKitchenScreenState extends State<MyKitchenScreen> {
       );
       return;
     }
-    widget.onSave(_selectedPantry, _selectedEquipment);
+    widget.onSave(
+      UserKitchenProfile(
+        pantryIds: _selectedPantry,
+        equipmentIds: _selectedEquipment,
+        dietaryRestrictions: _selectedDietaryBlacklist,
+        safetyDisclaimerAccepted: true,
+      ),
+    );
     Navigator.of(context).pop();
   }
 
@@ -53,13 +61,55 @@ class _MyKitchenScreenState extends State<MyKitchenScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'ติ๊กไว้ครั้งเดียวจบ! เราจะจำอุปกรณ์และเครื่องปรุงติดบ้านของคุณไว้จับคู่เมนูให้ทุกรอบโดยไม่ต้องสแกนซ้ำ',
-            style: TextStyle(color: Colors.white70, fontSize: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEF4444).withOpacity(0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)),
+            ),
+            child: const Text(
+              UserKitchenProfile.kSafetyDisclaimerTh,
+              style: TextStyle(color: Color(0xFFFCA5A5), fontSize: 12.5),
+            ),
           ),
           const SizedBox(height: 20),
           const Text(
-            '1. อุปกรณ์ทำครัวที่มีในหอพัก/บ้าน',
+            '1. ข้อจำกัดด้านอาหาร & การแพ้ (Dietary Blacklist)',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'ระบบจะคัดเมนูที่มีส่วนผสม เครื่องปรุง หรือตัวทดแทนที่ขัดกับข้อจำกัดนี้ออกทั้งหมด',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: widget.catalog.dietaryBlacklistCatalog.map((item) {
+              final bool isRestricted =
+                  _selectedDietaryBlacklist.contains(item.id);
+              return FilterChip(
+                selected: isRestricted,
+                selectedColor: const Color(0xFFEF4444).withOpacity(0.28),
+                checkmarkColor: const Color(0xFFFCA5A5),
+                label: Text('${item.icon} ${item.nameTh}'),
+                onSelected: (selected) {
+                  setState(() {
+                    if (selected) {
+                      _selectedDietaryBlacklist.add(item.id);
+                    } else {
+                      _selectedDietaryBlacklist.remove(item.id);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            '2. อุปกรณ์ทำครัวที่มีในหอพัก/บ้าน',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
@@ -96,7 +146,7 @@ class _MyKitchenScreenState extends State<MyKitchenScreen> {
           }),
           const SizedBox(height: 20),
           const Text(
-            '2. เครื่องปรุง & ของติดบ้าน (ไม่ต้องสแกนทุกรอบ)',
+            '3. เครื่องปรุง & ของติดบ้าน (ไม่ต้องสแกนทุกรอบ)',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
@@ -157,4 +207,3 @@ class _MyKitchenScreenState extends State<MyKitchenScreen> {
     );
   }
 }
-

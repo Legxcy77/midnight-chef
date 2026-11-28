@@ -24,6 +24,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   int _currentStepIndex = 0;
   int _remainingSeconds = 0;
   bool _isTimerRunning = false;
+  bool _timerCompletedPrompt = false;
   Timer? _countdownTimer;
 
   @override
@@ -41,10 +42,14 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   void _loadStepTimer() {
     _countdownTimer?.cancel();
     _isTimerRunning = false;
-    _remainingSeconds = widget.recipe.steps[_currentStepIndex].timerSeconds;
+    _timerCompletedPrompt = false;
+    _remainingSeconds = widget.recipe.steps[_currentStepIndex].timerSeconds ?? 0;
   }
 
-  void _toggleTimer() {
+  void _startOrToggleTimer() {
+    final stepTimer = widget.recipe.steps[_currentStepIndex].timerSeconds ?? 0;
+    if (stepTimer == 0 && _remainingSeconds == 0) return;
+
     if (_isTimerRunning) {
       _countdownTimer?.cancel();
       setState(() => _isTimerRunning = false);
@@ -52,10 +57,14 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     }
 
     if (_remainingSeconds <= 0) {
-      _remainingSeconds = widget.recipe.steps[_currentStepIndex].timerSeconds;
+      _remainingSeconds = stepTimer;
     }
 
-    setState(() => _isTimerRunning = true);
+    setState(() {
+      _isTimerRunning = true;
+      _timerCompletedPrompt = false;
+    });
+
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_remainingSeconds > 1) {
         setState(() => _remainingSeconds--);
@@ -65,98 +74,78 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
         setState(() {
           _remainingSeconds = 0;
           _isTimerRunning = false;
+          _timerCompletedPrompt = true;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: Color(0xFF10B981),
-              content: Text(
-                '⏰ ครบเวลาแล้ว! เช็กสีและลักษณะอาหารตามกล่องจุดสังเกตความสุกได้เลยครับ',
-              ),
-            ),
-          );
-        }
       }
     });
   }
 
-  void _resetTimer() {
+  void _addOneMinuteCheckIn() {
     _countdownTimer?.cancel();
     setState(() {
-      _isTimerRunning = false;
-      _remainingSeconds = widget.recipe.steps[_currentStepIndex].timerSeconds;
+      _remainingSeconds += 60;
+      _timerCompletedPrompt = false;
     });
+    _startOrToggleTimer();
   }
 
   String _formatMinSec(int totalSeconds) {
     final int m = totalSeconds ~/ 60;
     final int s = totalSeconds % 60;
-    final String mm = m.toString().padLeft(2, '0');
-    final String ss = s.toString().padLeft(2, '0');
-    return '$mm:$ss';
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  void _showTasteFixerSheet() {
+  void _showPanicDrawer() {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF27272A),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) {
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.build_circle_outlined, color: Color(0xFFF97316)),
-                  SizedBox(width: 8),
-                  Text(
-                    '🆘 ตัวช่วยกู้ชีพเวลาปรุงรสพลาด (Taste Fixer)',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (widget.recipe.tasteFixers.isEmpty)
-                const Text('ไม่มีทริคแก้รสเพิ่มเติมสำหรับเมนูนี้')
-              else
-                ...widget.recipe.tasteFixers.map((tf) {
-                  return Card(
-                    color: const Color(0xFF18181B),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      title: Text(
-                        '❗ ${tf.problemTh}',
-                        style: const TextStyle(
-                          color: Color(0xFFFBBF24),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          '✅ วิธีแก้: ${tf.solutionTh}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '🆘 ตัวช่วยแก้ปัญหาเฉพาะหน้า (Panic / Quick-Fix)',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            ...widget.recipe.tasteFixers.map(
+              (tf) => Card(
+                color: const Color(0xFF18181B),
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  title: Text(
+                    '❗ ${tf.problemTh}',
+                    style: const TextStyle(
+                      color: Color(0xFFFBBF24),
+                      fontWeight: FontWeight.bold,
                     ),
-                  );
-                }),
-            ],
-          ),
-        );
-      },
+                  ),
+                  subtitle: Text('✅ ${tf.solutionTh}'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  void _showFinishMealDialog() {
+  void _goNextOrFinish() {
+    final bool isLast = _currentStepIndex == widget.recipe.steps.length - 1;
+    if (!isLast) {
+      setState(() {
+        _currentStepIndex++;
+        _loadStepTimer();
+      });
+      return;
+    }
+
+    _countdownTimer?.cancel();
     final scaledNut = KitchenScaler.calculateScaledNutrition(
       widget.recipe.nutritionPerServing,
       widget.servings,
@@ -174,46 +163,33 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'เมนู: ${widget.recipe.nameTh} (${widget.servings} จาน)',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            Text('${widget.recipe.nameTh} (${widget.servings} จาน)'),
             const SizedBox(height: 8),
             Text(
-              '🔥 พลังงานมื้อนี้: ~${scaledNut.totalCalories} kcal (โปรตีน ${scaledNut.totalProteinG}g)',
-              style: const TextStyle(color: Color(0xFF10B981), fontSize: 15),
+              '🔥 พลังงานประมาณ: ~${scaledNut.totalCalories} kcal (โปรตีน ${scaledNut.totalProteinG}g)',
+              style: const TextStyle(color: Color(0xFF10B981)),
             ),
             if (leftoverRecipes.isNotEmpty) ...[
               const Divider(height: 24, color: Colors.white24),
               const Text(
-                '♻️ มีวัตถุดิบเหลือครึ่งถุงใช่ไหม? มื้อหน้าทำเมนูนี้ต่อได้เลย:',
+                '♻️ Leftover Chain (เมนูถัดไปที่ใช้ของที่เหลือ):',
                 style: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFFFBBF24),
                   fontWeight: FontWeight.bold,
+                  color: Color(0xFFFBBF24),
                 ),
               ),
-              const SizedBox(height: 8),
-              ...leftoverRecipes.map(
-                (lr) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('• ${lr.nameTh} (${lr.cookTimeMinutes} นาที)'),
-                ),
-              ),
+              const SizedBox(height: 6),
+              ...leftoverRecipes.map((lr) => Text('• ${lr.nameTh}')),
             ],
           ],
         ),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFF97316),
-              foregroundColor: Colors.white,
-            ),
             onPressed: () {
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('กลับไปหน้าเมนู'),
+            child: const Text('กลับหน้าหลัก'),
           ),
         ],
       ),
@@ -228,20 +204,18 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('ขั้นตอนที่ ${_currentStepIndex + 1} / ${steps.length}'),
+        title: Text(
+          step.isPrepPhase
+              ? '🔪 Phase 1: เตรียมของ (ยังไม่เปิดเตา)'
+              : '🔥 Phase 2: ลงมือทำอาหาร',
+        ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFFBBF24),
-              ),
-              onPressed: _showTasteFixerSheet,
-              icon: const Icon(Icons.sos),
-              label: const Text(
-                'แก้รสพลาด',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+          TextButton.icon(
+            onPressed: _showPanicDrawer,
+            icon: const Icon(Icons.sos, color: Color(0xFFFBBF24)),
+            label: const Text(
+              'แก้ปัญหาด่วน',
+              style: TextStyle(color: Color(0xFFFBBF24)),
             ),
           ),
         ],
@@ -249,28 +223,68 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // Progress indicator
           LinearProgressIndicator(
             value: (_currentStepIndex + 1) / steps.length,
             minHeight: 8,
-            backgroundColor: Colors.white12,
-            color: const Color(0xFFF97316),
-            borderRadius: BorderRadius.circular(4),
+            color: step.isPrepPhase
+                ? const Color(0xFF3B82F6)
+                : const Color(0xFFF97316),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
 
-          // Step Title (Giant Kitchen Font)
-          Text(
-            'ขั้นที่ ${step.stepNumber}: ${step.titleTh}',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          // Phase Badge
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Chip(
+              backgroundColor: step.isPrepPhase
+                  ? const Color(0xFF1D4ED8)
+                  : const Color(0xFFC2410C),
+              label: Text(
+                step.isPrepPhase
+                    ? 'PREP MODE — ยังไม่ต้องเปิดเตา'
+                    : 'COOKING MODE — ขั้นตอนที่ ${_currentStepIndex + 1}/${steps.length}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
 
-          // Main Instruction Card
+          Text(
+            step.titleTh,
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 14),
+
+          // Dual-Unit Heat Control Card (shown only in Cook Phase)
+          if (!step.isPrepPhase && step.heatControl != null) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF97316).withOpacity(0.15),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFF97316)),
+              ),
+              child: Row(
+                children: [
+                  const Text('🌡️ ', style: TextStyle(fontSize: 22)),
+                  Expanded(
+                    child: Text(
+                      step.heatControl!.celsius != null
+                          ? 'ความร้อน: ${step.heatControl!.celsius}°C — ${step.heatControl!.guidanceTh}'
+                          : 'ระดับไฟ: ${step.heatControl!.guidanceTh}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFFDBA74),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -279,16 +293,12 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             ),
             child: Text(
               step.instructionTh,
-              style: const TextStyle(
-                fontSize: 19,
-                height: 1.5,
-                color: Colors.white,
-              ),
+              style: const TextStyle(fontSize: 18, height: 1.5),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Visual Cue Box (จุดสังเกตความสุกสำหรับคนทำอาหารไม่เป็น)
+          // Visual Cue & Completion Condition
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -296,139 +306,112 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0xFF10B981)),
             ),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('👀 ', style: TextStyle(fontSize: 22)),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'จุดสังเกตว่าสุก/ใช้ได้แล้ว (Visual Cue):',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF34D399),
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        step.visualCueTh,
-                        style: const TextStyle(fontSize: 16, height: 1.4),
-                      ),
-                    ],
+                const Text(
+                  '👀 จุดสังเกตความสุก (Visual & Audio Cue):',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF34D399),
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(step.visualCueTh, style: const TextStyle(fontSize: 15.5)),
+                if (step.completionConditionTh.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '✅ เงื่อนไขผ่านขั้นนี้: ${step.completionConditionTh}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFFA7F3D0),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
 
-          // Warning Tip Box
-          if (step.warningTipTh.isNotEmpty) ...[
-            const SizedBox(height: 14),
+          // Optional Step Timer with +1 min / Done check-in
+          if (step.timerSeconds != null && step.timerSeconds! > 0) ...[
+            const SizedBox(height: 20),
             Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.6)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('⚠️ ', style: TextStyle(fontSize: 18)),
-                  Expanded(
-                    child: Text(
-                      step.warningTipTh,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: Color(0xFFFDE68A),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Built-in Countdown Timer
-          if (step.timerSeconds > 0) ...[
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: const Color(0xFF1F1F22),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: _isTimerRunning
-                      ? const Color(0xFFF97316)
-                      : Colors.white24,
-                  width: _isTimerRunning ? 2 : 1,
+                  color: _timerCompletedPrompt
+                      ? const Color(0xFF10B981)
+                      : (_isTimerRunning ? const Color(0xFFF97316) : Colors.white24),
                 ),
               ),
               child: Column(
                 children: [
-                  const Text(
-                    '⏱️ ตัวจับเวลาประจำขั้นตอนนี้',
-                    style: TextStyle(color: Colors.white70, fontSize: 14),
-                  ),
-                  const SizedBox(height: 6),
                   Text(
                     _formatMinSec(_remainingSeconds),
-                    style: TextStyle(
-                      fontSize: 44,
+                    style: const TextStyle(
+                      fontSize: 42,
                       fontWeight: FontWeight.bold,
-                      color: _isTimerRunning
-                          ? const Color(0xFFF97316)
-                          : Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        height: 54,
-                        child: ElevatedButton.icon(
+                  const SizedBox(height: 10),
+                  if (_timerCompletedPrompt) ...[
+                    const Text(
+                      '⏰ ครบเวลาแล้ว! เช็กจุดสังเกตความสุกด้านบนได้เลยครับ',
+                      style: TextStyle(
+                        color: Color(0xFF34D399),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: _addOneMinuteCheckIn,
+                          icon: const Icon(Icons.add_alarm),
+                          label: const Text('+1 นาที (ยังไม่สุก)'),
+                        ),
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _isTimerRunning
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFF10B981),
+                            backgroundColor: const Color(0xFF10B981),
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
                           ),
-                          onPressed: _toggleTimer,
+                          onPressed: _goNextOrFinish,
+                          icon: const Icon(Icons.check),
+                          label: const Text('สุกแล้ว (Done)'),
+                        ),
+                      ],
+                    ),
+                  ] else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: _startOrToggleTimer,
                           icon: Icon(
                             _isTimerRunning ? Icons.pause : Icons.play_arrow,
                           ),
                           label: Text(
                             _isTimerRunning ? 'พักเวลา' : 'เริ่มจับเวลา',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        height: 54,
-                        child: OutlinedButton.icon(
-                          onPressed: _resetTimer,
-                          icon: const Icon(Icons.replay),
-                          label: const Text('รีเซ็ต'),
+                        const SizedBox(width: 10),
+                        OutlinedButton(
+                          onPressed: _addOneMinuteCheckIn,
+                          child: const Text('+1 นาที'),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),
           ],
         ],
       ),
-      // Oversized Wet-Hand Navigation Buttons (64px height)
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -437,19 +420,13 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               if (_currentStepIndex > 0) ...[
                 Expanded(
                   child: SizedBox(
-                    height: 62,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        setState(() {
-                          _currentStepIndex--;
-                          _loadStepTimer();
-                        });
-                      },
-                      icon: const Icon(Icons.arrow_back),
-                      label: const Text(
-                        'ย้อนกลับ',
-                        style: TextStyle(fontSize: 17),
-                      ),
+                    height: 60,
+                    child: OutlinedButton(
+                      onPressed: () => setState(() {
+                        _currentStepIndex--;
+                        _loadStepTimer();
+                      }),
+                      child: const Text('⬅ ย้อนกลับ'),
                     ),
                   ),
                 ),
@@ -458,35 +435,19 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               Expanded(
                 flex: 2,
                 child: SizedBox(
-                  height: 62,
-                  child: ElevatedButton.icon(
+                  height: 60,
+                  child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isLastStep
                           ? const Color(0xFF10B981)
                           : const Color(0xFFF97316),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
                     ),
-                    onPressed: () {
-                      if (isLastStep) {
-                        _countdownTimer?.cancel();
-                        _showFinishMealDialog();
-                      } else {
-                        setState(() {
-                          _currentStepIndex++;
-                          _loadStepTimer();
-                        });
-                      }
-                    },
-                    icon: Icon(
-                      isLastStep ? Icons.celebration : Icons.arrow_forward,
-                    ),
-                    label: Text(
+                    onPressed: _goNextOrFinish,
+                    child: Text(
                       isLastStep ? '🎉 ทำเสร็จแล้ว!' : 'ขั้นตอนถัดไป ➔',
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

@@ -1,20 +1,113 @@
 import '../../core/utils/kitchen_scaler.dart';
 
+enum PreparationState {
+  raw('ดิบ/สด'),
+  processed('แปรรูป'),
+  canned('กระป๋อง'),
+  marinated('หมักปรุงรส'),
+  other('อื่นๆ');
+
+  final String labelTh;
+  const PreparationState(this.labelTh);
+}
+
+enum IngredientSource { detected, quickTap, manualSearch }
+
+/// ผลลัพธ์ดิบจากโมเดล YOLO (ห้ามส่งเข้า Recipe Matching Engine โดยตรง ต้องผ่านการยืนยันจากผู้ใช้ก่อน)
+class DetectedIngredient {
+  final int yoloClassId;
+  final String yoloLabel;
+  final double confidence;
+  final int? secondBestClassId;
+  final bool isFoodSafetyVerified; // Always false for vision detections
+
+  const DetectedIngredient({
+    required this.yoloClassId,
+    required this.yoloLabel,
+    required this.confidence,
+    this.secondBestClassId,
+    this.isFoodSafetyVerified = false,
+  });
+}
+
+/// วัตถุดิบในครัวที่ผ่านการ Normalize เป็น Canonical ID และยืนยันโดยผู้ใช้แล้วเท่านั้น
+class KitchenIngredient {
+  final String canonicalId;
+  final String nameTh;
+  final bool userConfirmed;
+  final PreparationState preparationState;
+  final RoughPortion portion;
+  final List<String> allergens;
+  final bool allergenVerified;
+  final IngredientSource source;
+
+  const KitchenIngredient({
+    required this.canonicalId,
+    required this.nameTh,
+    required this.userConfirmed,
+    this.preparationState = PreparationState.raw,
+    this.portion = RoughPortion.normal,
+    this.allergens = const [],
+    this.allergenVerified = true,
+    this.source = IngredientSource.quickTap,
+  });
+
+  KitchenIngredient copyWith({
+    bool? userConfirmed,
+    PreparationState? preparationState,
+    RoughPortion? portion,
+  }) {
+    return KitchenIngredient(
+      canonicalId: canonicalId,
+      nameTh: nameTh,
+      userConfirmed: userConfirmed ?? this.userConfirmed,
+      preparationState: preparationState ?? this.preparationState,
+      portion: portion ?? this.portion,
+      allergens: allergens,
+      allergenVerified: allergenVerified,
+      source: source,
+    );
+  }
+}
+
+class UserKitchenProfile {
+  final Set<String> pantryIds;
+  final Set<String> equipmentIds;
+  final Set<String> dietaryRestrictions;
+  final bool safetyDisclaimerAccepted;
+
+  const UserKitchenProfile({
+    required this.pantryIds,
+    required this.equipmentIds,
+    this.dietaryRestrictions = const {},
+    this.safetyDisclaimerAccepted = true,
+  });
+
+  static const String kSafetyDisclaimerTh =
+      'ข้อควรระวัง: แอปพลิเคชันนี้เป็นเพียงผู้ช่วยแนะนำสูตรอาหารเบื้องต้น ไม่สามารถรับรองความปลอดสารก่อภูมิแพ้ 100% หรือป้องกันการปนเปื้อนข้าม (Cross-Contamination) ได้ กรุณาตรวจสอบฉลากเครื่องปรุงจริงทุกครั้ง';
+}
+
 class FreshIngredientCatalogItem {
   final String id;
   final int yoloClassId;
   final String yoloLabel;
   final String nameTh;
+  final List<String> aliases;
   final String category;
   final String icon;
+  final List<String> allergens;
+  final bool allergenVerified;
 
   const FreshIngredientCatalogItem({
     required this.id,
     required this.yoloClassId,
     required this.yoloLabel,
     required this.nameTh,
+    this.aliases = const [],
     required this.category,
     required this.icon,
+    this.allergens = const [],
+    this.allergenVerified = true,
   });
 
   factory FreshIngredientCatalogItem.fromJson(Map<String, dynamic> json) {
@@ -23,8 +116,15 @@ class FreshIngredientCatalogItem {
       yoloClassId: (json['yolo_class_id'] as num).toInt(),
       yoloLabel: json['yolo_label'] as String,
       nameTh: json['name_th'] as String,
+      aliases: (json['aliases'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
       category: json['category'] as String,
       icon: json['icon'] as String? ?? '🥘',
+      allergens: (json['allergens'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      allergenVerified: json['allergen_verified'] as bool? ?? false,
     );
   }
 }
@@ -33,11 +133,15 @@ class PantryCatalogItem {
   final String id;
   final String nameTh;
   final bool defaultChecked;
+  final List<String> allergens;
+  final bool allergenVerified;
 
   const PantryCatalogItem({
     required this.id,
     required this.nameTh,
     required this.defaultChecked,
+    this.allergens = const [],
+    this.allergenVerified = true,
   });
 
   factory PantryCatalogItem.fromJson(Map<String, dynamic> json) {
@@ -45,6 +149,10 @@ class PantryCatalogItem {
       id: json['id'] as String,
       nameTh: json['name_th'] as String,
       defaultChecked: json['default_checked'] as bool? ?? false,
+      allergens: (json['allergens'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      allergenVerified: json['allergen_verified'] as bool? ?? false,
     );
   }
 }
@@ -53,11 +161,13 @@ class EquipmentCatalogItem {
   final String id;
   final String nameTh;
   final String icon;
+  final List<String> capabilities;
 
   const EquipmentCatalogItem({
     required this.id,
     required this.nameTh,
     required this.icon,
+    this.capabilities = const [],
   });
 
   factory EquipmentCatalogItem.fromJson(Map<String, dynamic> json) {
@@ -65,6 +175,29 @@ class EquipmentCatalogItem {
       id: json['id'] as String,
       nameTh: json['name_th'] as String,
       icon: json['icon'] as String? ?? '🍳',
+      capabilities: (json['capabilities'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+    );
+  }
+}
+
+class DietaryRestrictionItem {
+  final String id;
+  final String nameTh;
+  final String icon;
+
+  const DietaryRestrictionItem({
+    required this.id,
+    required this.nameTh,
+    required this.icon,
+  });
+
+  factory DietaryRestrictionItem.fromJson(Map<String, dynamic> json) {
+    return DietaryRestrictionItem(
+      id: json['id'] as String,
+      nameTh: json['name_th'] as String,
+      icon: json['icon'] as String? ?? '🚫',
     );
   }
 }
@@ -73,11 +206,13 @@ class IngredientsCatalog {
   final List<FreshIngredientCatalogItem> freshIngredients;
   final List<PantryCatalogItem> pantryStaples;
   final List<EquipmentCatalogItem> equipmentCatalog;
+  final List<DietaryRestrictionItem> dietaryBlacklistCatalog;
 
   const IngredientsCatalog({
     required this.freshIngredients,
     required this.pantryStaples,
     required this.equipmentCatalog,
+    this.dietaryBlacklistCatalog = const [],
   });
 
   factory IngredientsCatalog.fromJson(Map<String, dynamic> json) {
@@ -91,12 +226,23 @@ class IngredientsCatalog {
       equipmentCatalog: (json['equipment_catalog'] as List<dynamic>)
           .map((e) => EquipmentCatalogItem.fromJson(e as Map<String, dynamic>))
           .toList(),
+      dietaryBlacklistCatalog:
+          (json['dietary_blacklist_catalog'] as List<dynamic>? ?? const [])
+              .map((e) => DietaryRestrictionItem.fromJson(e as Map<String, dynamic>))
+              .toList(),
     );
   }
 
   FreshIngredientCatalogItem? findFreshById(String id) {
     for (final item in freshIngredients) {
       if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  FreshIngredientCatalogItem? findFreshByYoloClassId(int classId) {
+    for (final item in freshIngredients) {
+      if (item.yoloClassId == classId) return item;
     }
     return null;
   }
@@ -113,6 +259,15 @@ class IngredientsCatalog {
       if (item.id == id) return item;
     }
     return null;
+  }
+
+  Set<String> capabilitiesForEquipment(Set<String> equipmentIds) {
+    final Set<String> caps = {};
+    for (final eqId in equipmentIds) {
+      final eq = findEquipmentById(eqId);
+      if (eq != null) caps.addAll(eq.capabilities);
+    }
+    return caps;
   }
 }
 
@@ -155,6 +310,9 @@ class PantryIngredientRequirement {
   final String nameTh;
   final double amountPerServing;
   final String unitTh;
+  final bool isCondiment;
+  final double minAmount;
+  final double maxAmount;
   final String visualMeasurementHintTh;
 
   const PantryIngredientRequirement({
@@ -162,6 +320,9 @@ class PantryIngredientRequirement {
     required this.nameTh,
     required this.amountPerServing,
     required this.unitTh,
+    this.isCondiment = true,
+    this.minAmount = 0.25,
+    this.maxAmount = 4.0,
     required this.visualMeasurementHintTh,
   });
 
@@ -171,35 +332,80 @@ class PantryIngredientRequirement {
       nameTh: json['name_th'] as String,
       amountPerServing: (json['amount_per_serving'] as num).toDouble(),
       unitTh: json['unit_th'] as String,
+      isCondiment: json['is_condiment'] as bool? ?? true,
+      minAmount: (json['min_amount'] as num?)?.toDouble() ?? 0.25,
+      maxAmount: (json['max_amount'] as num?)?.toDouble() ?? 4.0,
       visualMeasurementHintTh: json['visual_measurement_hint_th'] as String? ?? '',
+    );
+  }
+}
+
+class HeatControl {
+  final String type; // qualitative_stove | celsius_timer | watt_timer
+  final String level;
+  final int? celsius;
+  final int? watts;
+  final String guidanceTh;
+
+  const HeatControl({
+    required this.type,
+    required this.level,
+    this.celsius,
+    this.watts,
+    required this.guidanceTh,
+  });
+
+  factory HeatControl.fromJson(Map<String, dynamic> json) {
+    return HeatControl(
+      type: json['type'] as String,
+      level: json['level'] as String? ?? 'medium',
+      celsius: (json['celsius'] as num?)?.toInt(),
+      watts: (json['watts'] as num?)?.toInt(),
+      guidanceTh: json['guidance_th'] as String? ?? '',
     );
   }
 }
 
 class CookingStep {
   final int stepNumber;
+  final String phase; // prep | cook
   final String titleTh;
   final String instructionTh;
+  final String? equipmentId;
+  final HeatControl? heatControl;
   final String visualCueTh;
-  final int timerSeconds;
+  final String completionConditionTh;
+  final int? timerSeconds; // Optional per step
   final String warningTipTh;
 
   const CookingStep({
     required this.stepNumber,
+    this.phase = 'cook',
     required this.titleTh,
     required this.instructionTh,
+    this.equipmentId,
+    this.heatControl,
     required this.visualCueTh,
-    required this.timerSeconds,
-    required this.warningTipTh,
+    this.completionConditionTh = '',
+    this.timerSeconds,
+    this.warningTipTh = '',
   });
+
+  bool get isPrepPhase => phase == 'prep';
 
   factory CookingStep.fromJson(Map<String, dynamic> json) {
     return CookingStep(
       stepNumber: (json['step_number'] as num).toInt(),
+      phase: json['phase'] as String? ?? 'cook',
       titleTh: json['title_th'] as String,
       instructionTh: json['instruction_th'] as String,
+      equipmentId: json['equipment_id'] as String?,
+      heatControl: json['heat_control'] != null
+          ? HeatControl.fromJson(json['heat_control'] as Map<String, dynamic>)
+          : null,
       visualCueTh: json['visual_cue_th'] as String,
-      timerSeconds: (json['timer_seconds'] as num?)?.toInt() ?? 0,
+      completionConditionTh: json['completion_condition_th'] as String? ?? '',
+      timerSeconds: (json['timer_seconds'] as num?)?.toInt(),
       warningTipTh: json['warning_tip_th'] as String? ?? '',
     );
   }
@@ -230,8 +436,13 @@ class Recipe {
   final int cookTimeMinutes;
   final int baseServings;
   final bool isOnePan;
+  final bool isSoloSurvival;
   final List<String> requiredEquipment;
+  final List<String> requiredCapabilities;
   final List<String> tags;
+  final List<String> leftoverTags;
+  final List<String> allergens;
+  final bool allergenVerified;
   final NutritionPerServing nutritionPerServing;
   final List<CoreIngredientRequirement> coreIngredients;
   final List<PantryIngredientRequirement> pantryIngredients;
@@ -247,8 +458,13 @@ class Recipe {
     required this.cookTimeMinutes,
     required this.baseServings,
     required this.isOnePan,
+    this.isSoloSurvival = false,
     required this.requiredEquipment,
+    this.requiredCapabilities = const [],
     this.tags = const [],
+    this.leftoverTags = const [],
+    this.allergens = const [],
+    this.allergenVerified = false,
     required this.nutritionPerServing,
     required this.coreIngredients,
     required this.pantryIngredients,
@@ -267,12 +483,24 @@ class Recipe {
       cookTimeMinutes: (json['cook_time_minutes'] as num).toInt(),
       baseServings: (json['base_servings'] as num?)?.toInt() ?? 1,
       isOnePan: json['is_one_pan'] as bool? ?? false,
+      isSoloSurvival: json['is_solo_survival'] as bool? ?? false,
       requiredEquipment: (json['required_equipment'] as List<dynamic>? ?? const [])
           .map((e) => e as String)
           .toList(),
+      requiredCapabilities:
+          (json['required_capabilities'] as List<dynamic>? ?? const [])
+              .map((e) => e as String)
+              .toList(),
       tags: (json['tags'] as List<dynamic>? ?? const [])
           .map((e) => e as String)
           .toList(),
+      leftoverTags: (json['leftover_tags'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      allergens: (json['allergens'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      allergenVerified: json['allergen_verified'] as bool? ?? false,
       nutritionPerServing: NutritionPerServing(
         caloriesKcal: (nut['calories_kcal'] as num).toInt(),
         proteinG: (nut['protein_g'] as num).toInt(),
@@ -291,9 +519,10 @@ class Recipe {
       tasteFixers: (json['taste_fixers'] as List<dynamic>? ?? const [])
           .map((e) => TasteFixer.fromJson(e as Map<String, dynamic>))
           .toList(),
-      leftoverChainRecipeIds: (json['leftover_chain_recipe_ids'] as List<dynamic>? ?? const [])
-          .map((e) => e as String)
-          .toList(),
+      leftoverChainRecipeIds:
+          (json['leftover_chain_recipe_ids'] as List<dynamic>? ?? const [])
+              .map((e) => e as String)
+              .toList(),
     );
   }
 }

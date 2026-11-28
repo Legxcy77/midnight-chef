@@ -5,15 +5,17 @@ import '../../domain/services/recipe_matching_service.dart';
 import 'cooking_mode_screen.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
-  final RecipeMatchResult matchResult;
+  final RecipeMatch matchResult;
   final IngredientsCatalog catalog;
   final List<Recipe> allRecipes;
+  final List<KitchenIngredient> confirmedIngredients;
 
   const RecipeDetailScreen({
     super.key,
     required this.matchResult,
     required this.catalog,
     required this.allRecipes,
+    required this.confirmedIngredients,
   });
 
   @override
@@ -22,6 +24,14 @@ class RecipeDetailScreen extends StatefulWidget {
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   int _servings = 1;
+  RoughPortion _condimentPortion = RoughPortion.normal;
+
+  RoughPortion _portionForIngredient(String ingredientId) {
+    for (final item in widget.confirmedIngredients) {
+      if (item.canonicalId == ingredientId) return item.portion;
+    }
+    return RoughPortion.normal;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,47 +39,36 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final scaledNut = KitchenScaler.calculateScaledNutrition(
       recipe.nutritionPerServing,
       _servings,
+      overallPortion: _condimentPortion,
     );
 
+    final prepStepsCount = recipe.steps.where((s) => s.isPrepPhase).length;
+    final cookStepsCount = recipe.steps.where((s) => !s.isPrepPhase).length;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(recipe.nameTh),
-      ),
+      appBar: AppBar(title: Text(recipe.nameTh)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Subtitle & Badges
           Text(
             recipe.subtitleTh,
             style: const TextStyle(fontSize: 15, color: Colors.white70),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Chip(
-                backgroundColor: const Color(0xFF27272A),
-                label: Text(
-                  '⏱️ รวม ${recipe.prepTimeMinutes + recipe.cookTimeMinutes} นาที',
-                ),
-              ),
-              if (recipe.isOnePan)
-                const Chip(
-                  backgroundColor: Color(0xFF065F46),
-                  label: Text('🍳 กระทะเดียว/ล้างน้อย'),
-                ),
-              ...recipe.tags.map(
-                (t) => Chip(
-                  backgroundColor: const Color(0xFF27272A),
-                  label: Text('#$t'),
-                ),
-              ),
-            ],
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEF4444).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Text(
+              '⚠️ โปรดตรวจสอบฉลากเครื่องปรุงจริงทุกครั้งก่อนใช้ (ปริมาณที่แสดงเป็นค่าประมาณการเบื้องต้น)',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFFFCA5A5)),
+            ),
           ),
           const SizedBox(height: 16),
 
-          // Serving Scaler & Dynamic Calorie Calculator Card
+          // Serving & Rough Portion Scaler
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -78,12 +77,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               border: Border.all(color: const Color(0xFFF97316).withOpacity(0.5)),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      '🍽️ ปรับสัดส่วนตามจำนวนจาน:',
+                      '🍽️ จำนวนจาน:',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     Row(
@@ -95,7 +95,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                           icon: const Icon(Icons.remove),
                         ),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
                             '$_servings จาน',
                             style: const TextStyle(
@@ -115,12 +115,23 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: RoughPortion.values.map((p) {
+                    return ChoiceChip(
+                      selected: _condimentPortion == p,
+                      label: Text('ปริมาณเครื่องปรุง: ${p.labelTh}'),
+                      onSelected: (_) => setState(() => _condimentPortion = p),
+                    );
+                  }).toList(),
+                ),
                 const Divider(height: 24, color: Colors.white12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _NutritionPill(
-                      label: 'พลังงานรวม',
+                      label: 'พลังงานประมาณ',
                       value: '${scaledNut.totalCalories} kcal',
                       color: const Color(0xFFF97316),
                     ),
@@ -145,27 +156,24 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             ),
           ),
 
-          // Core Ingredients Section
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           const Text(
-            '🥩 วัตถุดิบสดที่ใช้ (คำนวณตามจำนวนจานแล้ว)',
+            '🥩 วัตถุดิบสด (สเกลตามปริมาณของแต่ละชิ้น)',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           ...recipe.coreIngredients.map((ing) {
+            final portion = _portionForIngredient(ing.ingredientId);
             final formattedAmount = KitchenScaler.formatKitchenAmount(
               baseAmount: ing.amountPerServing,
               targetServings: _servings,
               baseServings: recipe.baseServings,
               unitTh: ing.unitTh,
+              portion: portion,
+              isCondiment: false,
             );
-            final bool isMissing = widget.matchResult.missingEssentialIds
+            final isMissing = widget.matchResult.missingEssentialIds
                 .contains(ing.ingredientId);
-            final String? subUsedId =
-                widget.matchResult.usedSubstitutes[ing.ingredientId];
-            final subItem = subUsedId != null
-                ? widget.catalog.findFreshById(subUsedId)
-                : null;
 
             return Card(
               color: const Color(0xFF27272A),
@@ -177,58 +185,37 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       ? const Color(0xFFF59E0B)
                       : const Color(0xFF10B981),
                 ),
-                title: Text(
-                  '${ing.nameTh} — $formattedAmount',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: isMissing
-                    ? const Text(
-                        'ขาดวัตถุดิบนี้ 1 อย่าง (แวะซื้อเพิ่มหรือหาของทดแทน)',
-                        style: TextStyle(color: Color(0xFFFBBF24)),
-                      )
-                    : (subItem != null
-                        ? Text(
-                            '🔄 ใช้ "${subItem.nameTh}" ที่คุณมีแทนได้เลย',
-                            style: const TextStyle(color: Color(0xFF34D399)),
-                          )
-                        : (!ing.isEssential
-                            ? const Text('ใส่หรือไม่ใส่ก็ได้ (Optional)')
-                            : null)),
+                title: Text('${ing.nameTh} — $formattedAmount'),
+                subtitle: Text('ปริมาณที่เลือก: ${portion.labelTh}'),
               ),
             );
           }),
 
-          // Pantry Seasonings Section (Real Kitchen Spoon Units)
           const SizedBox(height: 20),
           const Text(
-            '🧂 เครื่องปรุงติดบ้าน (ตวงด้วยช้อนกินข้าว/ช้อนชา)',
+            '🧂 เครื่องปรุง (ปรับอย่างระมัดระวัง + จำกัดช่วง Min/Max)',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           ...recipe.pantryIngredients.map((pantry) {
             final formattedAmount = KitchenScaler.formatKitchenAmount(
               baseAmount: pantry.amountPerServing,
               targetServings: _servings,
               baseServings: recipe.baseServings,
               unitTh: pantry.unitTh,
+              portion: _condimentPortion,
+              isCondiment: pantry.isCondiment,
+              minAmount: pantry.minAmount,
+              maxAmount: pantry.maxAmount,
             );
             return Card(
               color: const Color(0xFF27272A),
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: const Icon(
-                  Icons.spoon,
-                  color: Color(0xFFF97316),
-                ),
-                title: Text(
-                  '${pantry.nameTh}: $formattedAmount',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                leading: const Icon(Icons.restaurant, color: Color(0xFFF97316)),
+                title: Text('${pantry.nameTh}: $formattedAmount'),
                 subtitle: pantry.visualMeasurementHintTh.isNotEmpty
-                    ? Text(
-                        '💡 วิธีตวง: ${pantry.visualMeasurementHintTh}',
-                        style: const TextStyle(color: Colors.white70),
-                      )
+                    ? Text('💡 ${pantry.visualMeasurementHintTh}')
                     : null,
               ),
             );
@@ -260,10 +247,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                   ),
                 );
               },
-              icon: const Icon(Icons.local_fire_department, size: 26),
+              icon: const Icon(Icons.local_fire_department),
               label: Text(
-                'เริ่มโหมดจับมือทำทีละขั้นตอน (${recipe.steps.length} ขั้นตอน)',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                'เริ่มโหมดเตรียมของ ($prepStepsCount) + ทำอาหาร ($cookStepsCount)',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -297,12 +284,8 @@ class _NutritionPill extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: Colors.white60),
-        ),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.white60)),
       ],
     );
   }
 }
-
