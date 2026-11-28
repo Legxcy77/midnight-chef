@@ -19,6 +19,8 @@ class _ManualIngredientInputScreenState
   String _query = '';
   final Map<String, KitchenIngredient> _stagedByCanonicalId = {};
   bool _initializedFromProfile = false;
+  bool _isSaving = false;
+  String? _saveErrorMessage;
 
   @override
   void dispose() {
@@ -64,22 +66,29 @@ class _ManualIngredientInputScreenState
   }
 
   Future<void> _confirmAndSave(IngredientsCatalog catalog) async {
-    final notifier = ref.read(kitchenProfileProvider.notifier);
-    final currentProfile = ref.read(kitchenProfileProvider).valueOrNull;
-    if (currentProfile == null) return;
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _saveErrorMessage = null;
+    });
 
-    // Replace active kitchen ingredients with confirmed staged selection,
-    // validating canonical IDs and supported preparation states.
-    await notifier.updateProfile(
-      currentProfile.copyWith(ingredients: const []),
-    );
-    await notifier.upsertConfirmedIngredients(
-      _stagedByCanonicalId.values.toList(),
-      catalog,
-    );
-
-    if (mounted) {
-      Navigator.of(context).pop();
+    try {
+      await ref
+          .read(kitchenProfileProvider.notifier)
+          .replaceConfirmedIngredients(
+            _stagedByCanonicalId.values.toList(),
+            catalog,
+          );
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _saveErrorMessage = 'บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+        });
+      }
     }
   }
 
@@ -310,24 +319,49 @@ class _ManualIngredientInputScreenState
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => _confirmAndSave(catalog),
-                icon: const Icon(Icons.check),
-                label: Text(
-                  'ยืนยันวัตถุดิบ (${_stagedByCanonicalId.length} รายการ)',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_saveErrorMessage != null) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFEF4444)),
+                    ),
+                    child: Text(
+                      _saveErrorMessage!,
+                      style: const TextStyle(color: Color(0xFFFCA5A5)),
+                    ),
+                  ),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _isSaving ? null : () => _confirmAndSave(catalog),
+                    icon: const Icon(Icons.check),
+                    label: Text(
+                      _isSaving
+                          ? 'กำลังบันทึก...'
+                          : (_saveErrorMessage != null
+                              ? 'ลองบันทึกอีกครั้ง (${_stagedByCanonicalId.length} รายการ)'
+                              : 'ยืนยันวัตถุดิบ (${_stagedByCanonicalId.length} รายการ)'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

@@ -138,6 +138,46 @@ class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile
     );
   }
 
+  /// Replaces the entire confirmed ingredient list in a single logical storage write,
+  /// preserving equipment, pantry, and dietary restrictions.
+  /// If persistence fails, Riverpod state remains at the previous valid profile.
+  Future<void> replaceConfirmedIngredients(
+    List<KitchenIngredient> incoming,
+    IngredientsCatalog catalog,
+  ) async {
+    final current = state.valueOrNull;
+    if (current == null) {
+      throw StateError('Kitchen profile is not loaded yet.');
+    }
+
+    final Map<String, KitchenIngredient> byCanonicalId = {};
+    for (final raw in incoming) {
+      final catalogItem = catalog.findFreshById(raw.canonicalId);
+      if (catalogItem == null) continue;
+
+      final supported = catalogItem.supportedPrepStates;
+      final validPrep = supported.contains(raw.preparationState)
+          ? raw.preparationState
+          : (supported.isNotEmpty ? supported.first : PreparationState.raw);
+
+      byCanonicalId[catalogItem.id] = KitchenIngredient(
+        canonicalId: catalogItem.id,
+        nameTh: catalogItem.nameTh,
+        userConfirmed: true,
+        preparationState: validPrep,
+        portion: raw.portion,
+        allergens: catalogItem.allergens,
+        allergenVerified: catalogItem.allergenVerified,
+        source: raw.source,
+      );
+    }
+
+    final updated = current.copyWith(ingredients: byCanonicalId.values.toList());
+    // Persist first; only update Riverpod state if storage write succeeds.
+    await _ref.read(kitchenProfileRepositoryProvider).saveProfile(updated);
+    state = AsyncValue.data(updated);
+  }
+
   Future<void> updateIngredientPortion(
     String canonicalId,
     RoughPortion portion,
