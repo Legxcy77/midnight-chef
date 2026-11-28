@@ -177,7 +177,7 @@ void main() {
       expect(find.text('เริ่มจับเวลา'), findsNothing);
 
       // Navigate to Step 2 (Cooking Mode, 01:30 timer)
-      await tester.tap(find.text('ขั้นตอนถัดไป ➔'));
+      await tester.tap(find.text('เตรียมครบแล้ว ➔ เริ่มทำอาหาร'));
       await tester.pumpAndSettle();
       expect(find.text('ผัดหมูให้สุก'), findsOneWidget);
       expect(find.text('01:30'), findsOneWidget);
@@ -185,7 +185,7 @@ void main() {
       // Open & close Quick Fix drawer -> step state must remain preserved
       await tester.tap(find.text('แก้ปัญหาด่วน'));
       await tester.pumpAndSettle();
-      expect(find.text('❗ เค็มไป'), findsOneWidget);
+      expect(find.text('เค็มไป'), findsOneWidget);
 
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -193,9 +193,9 @@ void main() {
       expect(find.text('01:30'), findsOneWidget);
 
       // Finish last step -> completion dialog appears
-      await tester.tap(find.text('🎉 ทำเสร็จแล้ว!'));
+      await tester.tap(find.text('ทำเสร็จแล้ว'));
       await tester.pumpAndSettle();
-      expect(find.text('🎉 ทำอาหารเสร็จเรียบร้อย!'), findsOneWidget);
+      expect(find.text('ทำอาหารเสร็จเรียบร้อย'), findsOneWidget);
     });
   });
 }
