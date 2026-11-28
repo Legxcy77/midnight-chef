@@ -1,10 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/kitchen_scaler.dart';
 import '../../domain/models/recipe_models.dart';
+import '../providers/app_providers.dart';
 
-class CookingModeScreen extends StatefulWidget {
+class CookingModeScreen extends ConsumerStatefulWidget {
   final Recipe recipe;
   final int servings;
   final List<Recipe> allRecipes;
@@ -17,81 +18,42 @@ class CookingModeScreen extends StatefulWidget {
   });
 
   @override
-  State<CookingModeScreen> createState() => _CookingModeScreenState();
+  ConsumerState<CookingModeScreen> createState() => _CookingModeScreenState();
 }
 
-class _CookingModeScreenState extends State<CookingModeScreen> {
-  int _currentStepIndex = 0;
-  int _remainingSeconds = 0;
-  bool _isTimerRunning = false;
-  bool _timerCompletedPrompt = false;
-  Timer? _countdownTimer;
+class _CookingModeScreenState extends ConsumerState<CookingModeScreen>
+    with WidgetsBindingObserver {
+  bool _completionDialogShown = false;
 
   @override
   void initState() {
     super.initState();
-    _loadStepTimer();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(cookingSessionProvider.notifier)
+          .startOrResumeSession(widget.recipe);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(cookingSessionProvider.notifier).syncWithClock();
+    }
   }
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  void _loadStepTimer() {
-    _countdownTimer?.cancel();
-    _isTimerRunning = false;
-    _timerCompletedPrompt = false;
-    _remainingSeconds = widget.recipe.steps[_currentStepIndex].timerSeconds ?? 0;
-  }
-
-  void _startOrToggleTimer() {
-    final stepTimer = widget.recipe.steps[_currentStepIndex].timerSeconds ?? 0;
-    if (stepTimer == 0 && _remainingSeconds == 0) return;
-
-    if (_isTimerRunning) {
-      _countdownTimer?.cancel();
-      setState(() => _isTimerRunning = false);
-      return;
-    }
-
-    if (_remainingSeconds <= 0) {
-      _remainingSeconds = stepTimer;
-    }
-
-    setState(() {
-      _isTimerRunning = true;
-      _timerCompletedPrompt = false;
-    });
-
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds > 1) {
-        setState(() => _remainingSeconds--);
-      } else {
-        timer.cancel();
-        HapticFeedback.heavyImpact();
-        setState(() {
-          _remainingSeconds = 0;
-          _isTimerRunning = false;
-          _timerCompletedPrompt = true;
-        });
-      }
-    });
-  }
-
-  void _addOneMinuteCheckIn() {
-    _countdownTimer?.cancel();
-    setState(() {
-      _remainingSeconds += 60;
-      _timerCompletedPrompt = false;
-    });
-    _startOrToggleTimer();
-  }
-
   String _formatMinSec(int totalSeconds) {
-    final int m = totalSeconds ~/ 60;
-    final int s = totalSeconds % 60;
+    final int safeSec = totalSeconds < 0 ? 0 : totalSeconds;
+    final int m = safeSec ~/ 60;
+    final int s = safeSec % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
@@ -113,39 +75,35 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            ...widget.recipe.tasteFixers.map(
-              (tf) => Card(
-                color: const Color(0xFF18181B),
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  title: Text(
-                    '❗ ${tf.problemTh}',
-                    style: const TextStyle(
-                      color: Color(0xFFFBBF24),
-                      fontWeight: FontWeight.bold,
+            if (widget.recipe.tasteFixers.isEmpty)
+              const Text('ไม่มีรายการแก้ปัญหาเฉพาะหน้าสำหรับเมนูนี้')
+            else
+              ...widget.recipe.tasteFixers.map(
+                (tf) => Card(
+                  color: const Color(0xFF18181B),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    title: Text(
+                      '❗ ${tf.problemTh}',
+                      style: const TextStyle(
+                        color: Color(0xFFFBBF24),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
+                    subtitle: Text('✅ ${tf.solutionTh}'),
                   ),
-                  subtitle: Text('✅ ${tf.solutionTh}'),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  void _goNextOrFinish() {
-    final bool isLast = _currentStepIndex == widget.recipe.steps.length - 1;
-    if (!isLast) {
-      setState(() {
-        _currentStepIndex++;
-        _loadStepTimer();
-      });
-      return;
-    }
+  void _showCompletionDialog() {
+    if (_completionDialogShown || !mounted) return;
+    _completionDialogShown = true;
 
-    _countdownTimer?.cancel();
     final scaledNut = KitchenScaler.calculateScaledNutrition(
       widget.recipe.nutritionPerServing,
       widget.servings,
@@ -156,6 +114,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (_) => AlertDialog(
         backgroundColor: const Color(0xFF27272A),
         title: const Text('🎉 ทำอาหารเสร็จเรียบร้อย!'),
@@ -199,8 +158,38 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   @override
   Widget build(BuildContext context) {
     final steps = widget.recipe.steps;
-    final step = steps[_currentStepIndex];
-    final bool isLastStep = _currentStepIndex == steps.length - 1;
+    if (steps.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.recipe.nameTh)),
+        body: const Center(
+          child: Text('ไม่พบขั้นตอนการทำอาหารสำหรับเมนูนี้'),
+        ),
+      );
+    }
+
+    ref.listen<CookingSessionState>(cookingSessionProvider, (prev, next) {
+      if (prev?.timerCompletedPrompt == false && next.timerCompletedPrompt) {
+        HapticFeedback.heavyImpact();
+      }
+      if (prev?.isCompleted == false &&
+          next.isCompleted &&
+          next.activeRecipeId == widget.recipe.id) {
+        _showCompletionDialog();
+      }
+    });
+
+    final session = ref.watch(cookingSessionProvider);
+    final notifier = ref.read(cookingSessionProvider.notifier);
+
+    final int safeIndex = (session.activeRecipeId == widget.recipe.id &&
+            session.currentStepIndex >= 0 &&
+            session.currentStepIndex < steps.length)
+        ? session.currentStepIndex
+        : 0;
+    final step = steps[safeIndex];
+    final bool isLastStep = safeIndex == steps.length - 1;
+    final bool hasTimer =
+        (step.timerSeconds ?? 0) > 0 || session.remainingSeconds > 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -224,7 +213,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           LinearProgressIndicator(
-            value: (_currentStepIndex + 1) / steps.length,
+            value: (safeIndex + 1) / steps.length,
             minHeight: 8,
             color: step.isPrepPhase
                 ? const Color(0xFF3B82F6)
@@ -232,7 +221,6 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Phase Badge
           Align(
             alignment: Alignment.centerLeft,
             child: Chip(
@@ -242,7 +230,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               label: Text(
                 step.isPrepPhase
                     ? 'PREP MODE — ยังไม่ต้องเปิดเตา'
-                    : 'COOKING MODE — ขั้นตอนที่ ${_currentStepIndex + 1}/${steps.length}',
+                    : 'COOKING MODE — ขั้นตอนที่ ${safeIndex + 1}/${steps.length}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -255,7 +243,6 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Dual-Unit Heat Control Card (shown only in Cook Phase)
           if (!step.isPrepPhase && step.heatControl != null) ...[
             Container(
               padding: const EdgeInsets.all(14),
@@ -298,7 +285,6 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Visual Cue & Completion Condition
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -333,8 +319,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             ),
           ),
 
-          // Optional Step Timer with +1 min / Done check-in
-          if (step.timerSeconds != null && step.timerSeconds! > 0) ...[
+          if (hasTimer) ...[
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(16),
@@ -342,22 +327,24 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                 color: const Color(0xFF1F1F22),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: _timerCompletedPrompt
+                  color: session.timerCompletedPrompt
                       ? const Color(0xFF10B981)
-                      : (_isTimerRunning ? const Color(0xFFF97316) : Colors.white24),
+                      : (session.isTimerRunning
+                          ? const Color(0xFFF97316)
+                          : Colors.white24),
                 ),
               ),
               child: Column(
                 children: [
                   Text(
-                    _formatMinSec(_remainingSeconds),
+                    _formatMinSec(session.remainingSeconds),
                     style: const TextStyle(
                       fontSize: 42,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  if (_timerCompletedPrompt) ...[
+                  if (session.timerCompletedPrompt) ...[
                     const Text(
                       '⏰ ครบเวลาแล้ว! เช็กจุดสังเกตความสุกด้านบนได้เลยครับ',
                       style: TextStyle(
@@ -370,7 +357,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ElevatedButton.icon(
-                          onPressed: _addOneMinuteCheckIn,
+                          onPressed: notifier.addOneMinute,
                           icon: const Icon(Icons.add_alarm),
                           label: const Text('+1 นาที (ยังไม่สุก)'),
                         ),
@@ -380,29 +367,38 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                             backgroundColor: const Color(0xFF10B981),
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: _goNextOrFinish,
+                          onPressed: notifier.markTimerDone,
                           icon: const Icon(Icons.check),
                           label: const Text('สุกแล้ว (Done)'),
                         ),
                       ],
                     ),
                   ] else
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
                       children: [
                         ElevatedButton.icon(
-                          onPressed: _startOrToggleTimer,
+                          onPressed: notifier.startOrPauseTimer,
                           icon: Icon(
-                            _isTimerRunning ? Icons.pause : Icons.play_arrow,
+                            session.isTimerRunning
+                                ? Icons.pause
+                                : Icons.play_arrow,
                           ),
                           label: Text(
-                            _isTimerRunning ? 'พักเวลา' : 'เริ่มจับเวลา',
+                            session.isTimerRunning
+                                ? 'พักเวลา'
+                                : 'เริ่มจับเวลา',
                           ),
                         ),
-                        const SizedBox(width: 10),
                         OutlinedButton(
-                          onPressed: _addOneMinuteCheckIn,
+                          onPressed: notifier.addOneMinute,
                           child: const Text('+1 นาที'),
+                        ),
+                        OutlinedButton(
+                          onPressed: notifier.resetTimer,
+                          child: const Text('รีเซ็ต'),
                         ),
                       ],
                     ),
@@ -417,15 +413,12 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              if (_currentStepIndex > 0) ...[
+              if (safeIndex > 0) ...[
                 Expanded(
                   child: SizedBox(
                     height: 60,
                     child: OutlinedButton(
-                      onPressed: () => setState(() {
-                        _currentStepIndex--;
-                        _loadStepTimer();
-                      }),
+                      onPressed: notifier.previousStep,
                       child: const Text('⬅ ย้อนกลับ'),
                     ),
                   ),
@@ -443,7 +436,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                           : const Color(0xFFF97316),
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: _goNextOrFinish,
+                    onPressed: notifier.nextStep,
                     child: Text(
                       isLastStep ? '🎉 ทำเสร็จแล้ว!' : 'ขั้นตอนถัดไป ➔',
                       style: const TextStyle(

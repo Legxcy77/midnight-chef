@@ -117,97 +117,248 @@ final matchedRecipesProvider = Provider<AsyncValue<List<RecipeMatch>>>((ref) {
 });
 
 class CookingSessionState {
+  final String? activeRecipeId;
+  final int totalSteps;
   final int currentStepIndex;
-  final int remainingSeconds;
+  final List<int?> stepTimerSeconds;
+  final DateTime? timerTargetEndAt;
+  final int pausedRemainingSeconds;
   final bool isTimerRunning;
   final bool timerCompletedPrompt;
+  final bool isCompleted;
 
   const CookingSessionState({
+    this.activeRecipeId,
+    this.totalSteps = 0,
     this.currentStepIndex = 0,
-    this.remainingSeconds = 0,
+    this.stepTimerSeconds = const [],
+    this.timerTargetEndAt,
+    this.pausedRemainingSeconds = 0,
     this.isTimerRunning = false,
     this.timerCompletedPrompt = false,
+    this.isCompleted = false,
   });
 
+  int get remainingSeconds => pausedRemainingSeconds;
+
+  int? get currentStepDefaultTimerSeconds {
+    if (currentStepIndex < 0 || currentStepIndex >= stepTimerSeconds.length) {
+      return null;
+    }
+    return stepTimerSeconds[currentStepIndex];
+  }
+
+  bool get hasConfiguredTimer =>
+      (currentStepDefaultTimerSeconds ?? 0) > 0 || remainingSeconds > 0;
+
   CookingSessionState copyWith({
+    String? activeRecipeId,
+    int? totalSteps,
     int? currentStepIndex,
-    int? remainingSeconds,
+    List<int?>? stepTimerSeconds,
+    DateTime? timerTargetEndAt,
+    bool clearTargetEndAt = false,
+    int? pausedRemainingSeconds,
     bool? isTimerRunning,
     bool? timerCompletedPrompt,
+    bool? isCompleted,
   }) {
     return CookingSessionState(
+      activeRecipeId: activeRecipeId ?? this.activeRecipeId,
+      totalSteps: totalSteps ?? this.totalSteps,
       currentStepIndex: currentStepIndex ?? this.currentStepIndex,
-      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      stepTimerSeconds: stepTimerSeconds ?? this.stepTimerSeconds,
+      timerTargetEndAt:
+          clearTargetEndAt ? null : (timerTargetEndAt ?? this.timerTargetEndAt),
+      pausedRemainingSeconds:
+          pausedRemainingSeconds ?? this.pausedRemainingSeconds,
       isTimerRunning: isTimerRunning ?? this.isTimerRunning,
       timerCompletedPrompt: timerCompletedPrompt ?? this.timerCompletedPrompt,
+      isCompleted: isCompleted ?? this.isCompleted,
     );
   }
 }
 
-/// Manages cooking step & timer state outside UI widget lifecycles.
+/// Authoritative controller for Cooking Mode step navigation & timestamp-based timer.
 class CookingSessionNotifier extends StateNotifier<CookingSessionState> {
-  Timer? _timer;
+  final DateTime Function() _now;
+  Timer? _ticker;
 
-  CookingSessionNotifier() : super(const CookingSessionState());
+  CookingSessionNotifier({DateTime Function()? now})
+      : _now = now ?? DateTime.now,
+        super(const CookingSessionState());
 
-  void loadStep(int stepIndex, int? timerSeconds) {
-    _timer?.cancel();
+  void startOrResumeSession(Recipe recipe, {bool forceReset = false}) {
+    // Preserve active session if user re-opens the same uncompleted recipe.
+    if (!forceReset &&
+        state.activeRecipeId == recipe.id &&
+        !state.isCompleted &&
+        state.totalSteps == recipe.steps.length) {
+      syncWithClock();
+      return;
+    }
+
+    _ticker?.cancel();
+    final timers = recipe.steps.map((s) => s.timerSeconds).toList();
+    final int firstTimer = timers.isNotEmpty ? (timers.first ?? 0) : 0;
+
     state = CookingSessionState(
-      currentStepIndex: stepIndex,
-      remainingSeconds: timerSeconds ?? 0,
+      activeRecipeId: recipe.id,
+      totalSteps: recipe.steps.length,
+      currentStepIndex: 0,
+      stepTimerSeconds: timers,
+      timerTargetEndAt: null,
+      pausedRemainingSeconds: firstTimer,
       isTimerRunning: false,
       timerCompletedPrompt: false,
+      isCompleted: recipe.steps.isEmpty,
     );
   }
 
-  void toggleTimer(int? defaultStepSeconds) {
-    if (state.isTimerRunning) {
-      _timer?.cancel();
-      state = state.copyWith(isTimerRunning: false);
+  void nextStep() {
+    if (state.totalSteps == 0 || state.isCompleted) return;
+    if (state.currentStepIndex >= state.totalSteps - 1) {
+      completeSession();
       return;
     }
-    final int startSeconds =
-        state.remainingSeconds > 0 ? state.remainingSeconds : (defaultStepSeconds ?? 0);
+    _goToStep(state.currentStepIndex + 1);
+  }
+
+  void previousStep() {
+    if (state.totalSteps == 0 || state.currentStepIndex <= 0) return;
+    _goToStep(state.currentStepIndex - 1);
+  }
+
+  void _goToStep(int targetIndex) {
+    if (targetIndex < 0 || targetIndex >= state.totalSteps) return;
+    // Predictable behavior: navigating away cancels the previous step's timer
+    // and initializes the target step's configured timer.
+    _ticker?.cancel();
+    final int nextTimer = state.stepTimerSeconds[targetIndex] ?? 0;
+    state = state.copyWith(
+      currentStepIndex: targetIndex,
+      clearTargetEndAt: true,
+      pausedRemainingSeconds: nextTimer,
+      isTimerRunning: false,
+      timerCompletedPrompt: false,
+      isCompleted: false,
+    );
+  }
+
+  void startOrPauseTimer() {
+    if (state.isTimerRunning) {
+      syncWithClock();
+      _ticker?.cancel();
+      state = state.copyWith(
+        clearTargetEndAt: true,
+        isTimerRunning: false,
+      );
+      return;
+    }
+
+    final int startSeconds = state.pausedRemainingSeconds > 0
+        ? state.pausedRemainingSeconds
+        : (state.currentStepDefaultTimerSeconds ?? 0);
     if (startSeconds <= 0) return;
 
+    final targetEnd = _now().add(Duration(seconds: startSeconds));
     state = state.copyWith(
-      remainingSeconds: startSeconds,
+      timerTargetEndAt: targetEnd,
+      pausedRemainingSeconds: startSeconds,
       isTimerRunning: true,
       timerCompletedPrompt: false,
     );
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (state.remainingSeconds > 1) {
-        state = state.copyWith(remainingSeconds: state.remainingSeconds - 1);
-      } else {
-        timer.cancel();
-        state = state.copyWith(
-          remainingSeconds: 0,
-          isTimerRunning: false,
-          timerCompletedPrompt: true,
-        );
-      }
+    _ensureTicker();
+  }
+
+  void _ensureTicker() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      syncWithClock();
     });
   }
 
-  void addOneMinute(int? defaultStepSeconds) {
-    _timer?.cancel();
+  void syncWithClock() {
+    if (!state.isTimerRunning || state.timerTargetEndAt == null) return;
+    final int remainingMs =
+        state.timerTargetEndAt!.difference(_now()).inMilliseconds;
+    final int remainingSec =
+        remainingMs <= 0 ? 0 : (remainingMs / 1000).ceil();
+
+    if (remainingSec <= 0) {
+      _ticker?.cancel();
+      state = state.copyWith(
+        clearTargetEndAt: true,
+        pausedRemainingSeconds: 0,
+        isTimerRunning: false,
+        timerCompletedPrompt: true,
+      );
+    } else if (remainingSec != state.pausedRemainingSeconds) {
+      state = state.copyWith(pausedRemainingSeconds: remainingSec);
+    }
+  }
+
+  /// Extends the timer by 60 seconds without resetting to the original step duration.
+  void addOneMinute() {
+    if (state.isTimerRunning && state.timerTargetEndAt != null) {
+      final newTarget =
+          state.timerTargetEndAt!.add(const Duration(seconds: 60));
+      state = state.copyWith(
+        timerTargetEndAt: newTarget,
+        timerCompletedPrompt: false,
+      );
+      syncWithClock();
+      return;
+    }
+
     state = state.copyWith(
-      remainingSeconds: state.remainingSeconds + 60,
+      pausedRemainingSeconds: state.pausedRemainingSeconds + 60,
+      timerCompletedPrompt: false,
+    );
+    startOrPauseTimer();
+  }
+
+  void resetTimer() {
+    _ticker?.cancel();
+    final int defaultSec = state.currentStepDefaultTimerSeconds ?? 0;
+    state = state.copyWith(
+      clearTargetEndAt: true,
+      pausedRemainingSeconds: defaultSec,
       isTimerRunning: false,
       timerCompletedPrompt: false,
     );
-    toggleTimer(defaultStepSeconds);
+  }
+
+  /// Marks the timed activity as done without skipping unrelated cooking steps.
+  void markTimerDone() {
+    _ticker?.cancel();
+    state = state.copyWith(
+      clearTargetEndAt: true,
+      pausedRemainingSeconds: 0,
+      isTimerRunning: false,
+      timerCompletedPrompt: false,
+    );
+  }
+
+  void completeSession() {
+    _ticker?.cancel();
+    state = state.copyWith(
+      clearTargetEndAt: true,
+      isTimerRunning: false,
+      timerCompletedPrompt: false,
+      isCompleted: true,
+    );
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _ticker?.cancel();
     super.dispose();
   }
 }
 
 final cookingSessionProvider =
-    StateNotifierProvider.autoDispose<CookingSessionNotifier, CookingSessionState>((ref) {
+    StateNotifierProvider<CookingSessionNotifier, CookingSessionState>((ref) {
   return CookingSessionNotifier();
 });
 
