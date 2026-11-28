@@ -27,3 +27,4 @@ flutter:
     - assets/data/ingredients_catalog.json
     - assets/data/recipes_seed.json
     - assets/ml/labels.txt
+

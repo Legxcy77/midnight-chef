@@ -89,3 +89,4 @@ flutter pub get
 flutter test
 flutter run --dart-define-from-file=.env.example.json
 ```
+

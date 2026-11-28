@@ -89,3 +89,4 @@ create policy "Users can insert own scan feedback logs"
 create policy "Users can view own scan feedback logs"
     on public.scan_feedback_logs for select
     using (auth.uid() = user_id);
+

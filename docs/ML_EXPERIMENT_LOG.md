@@ -25,3 +25,4 @@
 - **High Confidence Threshold:** `0.70` (ยืนยันวัตถุดิบอัตโนมัติ)
 - **Ambiguous / Top-2 Threshold:** `0.45 – 0.69` (ส่งให้ผู้ใช้จิ้มยืนยันบนหน้าจอ Confirm)
 - **Discard Threshold:** `< 0.45`
+
