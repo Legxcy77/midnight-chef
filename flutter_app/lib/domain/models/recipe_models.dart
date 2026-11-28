@@ -367,6 +367,46 @@ class IngredientsCatalog {
     return null;
   }
 
+  /// Offline canonical search supporting Thai names, English YOLO labels, aliases, and canonical IDs.
+  /// Exact matches are ranked before substring matches, with no duplicate canonical items.
+  List<FreshIngredientCatalogItem> searchFreshIngredients(String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      return List<FreshIngredientCatalogItem>.unmodifiable(freshIngredients);
+    }
+
+    final List<FreshIngredientCatalogItem> exactMatches = [];
+    final List<FreshIngredientCatalogItem> partialMatches = [];
+
+    for (final item in freshIngredients) {
+      final idLower = item.id.toLowerCase();
+      final labelLower = item.yoloLabel.toLowerCase();
+      final nameLower = item.nameTh.toLowerCase();
+      final aliasLowers = item.aliases.map((a) => a.toLowerCase()).toList();
+
+      final bool isExact = idLower == normalized ||
+          labelLower == normalized ||
+          nameLower == normalized ||
+          aliasLowers.contains(normalized);
+
+      if (isExact) {
+        exactMatches.add(item);
+        continue;
+      }
+
+      final bool isPartial = idLower.contains(normalized) ||
+          labelLower.contains(normalized) ||
+          nameLower.contains(normalized) ||
+          aliasLowers.any((a) => a.contains(normalized));
+
+      if (isPartial) {
+        partialMatches.add(item);
+      }
+    }
+
+    return [...exactMatches, ...partialMatches];
+  }
+
   PantryCatalogItem? findPantryById(String id) {
     for (final item in pantryStaples) {
       if (item.id == id) return item;

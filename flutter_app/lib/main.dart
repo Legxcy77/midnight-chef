@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'domain/services/recipe_matching_service.dart';
 import 'presentation/providers/app_providers.dart';
 import 'presentation/screens/ingredient_confirm_screen.dart';
+import 'presentation/screens/manual_ingredient_input_screen.dart';
 import 'presentation/screens/my_kitchen_screen.dart';
 import 'presentation/screens/recipe_detail_screen.dart';
 
@@ -138,6 +139,23 @@ class MidnightDashboardScreen extends ConsumerWidget {
                             style: const TextStyle(fontSize: 12.5),
                           ),
                         ),
+                      ),
+                      ActionChip(
+                        backgroundColor: const Color(0xFF10B981),
+                        label: const Text(
+                          'เลือกวัตถุดิบเอง (Manual)',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const ManualIngredientInputScreen(),
+                            ),
+                          );
+                        },
                       ),
                       ActionChip(
                         backgroundColor: const Color(0xFFF97316),

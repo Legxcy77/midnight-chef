@@ -99,6 +99,45 @@ class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile
     await updateProfile(current.copyWith(ingredients: updatedList));
   }
 
+  /// Upserts manually confirmed ingredients by canonical ID, preserving portions/prep states
+  /// and guaranteeing no duplicate canonical IDs or unsupported preparation states.
+  Future<void> upsertConfirmedIngredients(
+    List<KitchenIngredient> incoming,
+    IngredientsCatalog catalog,
+  ) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+
+    final Map<String, KitchenIngredient> byCanonicalId = {
+      for (final existing in current.ingredients) existing.canonicalId: existing,
+    };
+
+    for (final raw in incoming) {
+      final catalogItem = catalog.findFreshById(raw.canonicalId);
+      if (catalogItem == null) continue;
+
+      final supported = catalogItem.supportedPrepStates;
+      final validPrep = supported.contains(raw.preparationState)
+          ? raw.preparationState
+          : (supported.isNotEmpty ? supported.first : PreparationState.raw);
+
+      byCanonicalId[catalogItem.id] = KitchenIngredient(
+        canonicalId: catalogItem.id,
+        nameTh: catalogItem.nameTh,
+        userConfirmed: true,
+        preparationState: validPrep,
+        portion: raw.portion,
+        allergens: catalogItem.allergens,
+        allergenVerified: catalogItem.allergenVerified,
+        source: raw.source,
+      );
+    }
+
+    await updateProfile(
+      current.copyWith(ingredients: byCanonicalId.values.toList()),
+    );
+  }
+
   Future<void> updateIngredientPortion(
     String canonicalId,
     RoughPortion portion,
