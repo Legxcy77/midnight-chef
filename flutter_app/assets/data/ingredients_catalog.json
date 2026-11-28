@@ -1,0 +1,32 @@
+{
+  "version": "1.0.0",
+  "fresh_ingredients": [
+    { "id": "ing_minced_pork", "yolo_class_id": 0, "yolo_label": "minced_pork", "name_th": "หมูสับ", "category": "meat", "icon": "🥩" },
+    { "id": "ing_sliced_pork", "yolo_class_id": 1, "yolo_label": "sliced_pork", "name_th": "หมูชิ้น", "category": "meat", "icon": "🥩" },
+    { "id": "ing_pork_belly", "yolo_class_id": 2, "yolo_label": "pork_belly", "name_th": "หมูสามชั้น", "category": "meat", "icon": "🥓" },
+    { "id": "ing_egg", "yolo_class_id": 3, "yolo_label": "egg", "name_th": "ไข่ไก่", "category": "egg_dairy", "icon": "🥚" },
+    { "id": "ing_cabbage", "yolo_class_id": 4, "yolo_label": "cabbage", "name_th": "กะหล่ำปลี", "category": "vegetable", "icon": "🥬" },
+    { "id": "ing_chinese_kale", "yolo_class_id": 5, "yolo_label": "chinese_kale", "name_th": "คะน้า", "category": "vegetable", "icon": "🥬" },
+    { "id": "ing_morning_glory", "yolo_class_id": 6, "yolo_label": "morning_glory", "name_th": "ผักบุ้ง", "category": "vegetable", "icon": "🌿" },
+    { "id": "ing_onion", "yolo_class_id": 7, "yolo_label": "onion", "name_th": "หอมหัวใหญ่", "category": "vegetable", "icon": "🧅" },
+    { "id": "ing_tomato", "yolo_class_id": 8, "yolo_label": "tomato", "name_th": "มะเขือเทศ", "category": "vegetable", "icon": "🍅" },
+    { "id": "ing_garlic", "yolo_class_id": 9, "yolo_label": "garlic", "name_th": "กระเทียม", "category": "herb_spice", "icon": "🧄" },
+    { "id": "ing_chili", "yolo_class_id": 10, "yolo_label": "chili", "name_th": "พริกขี้หนู/พริกจินดา", "category": "herb_spice", "icon": "🌶️" },
+    { "id": "ing_spring_onion", "yolo_class_id": 11, "yolo_label": "spring_onion", "name_th": "ต้นหอม", "category": "herb_spice", "icon": "🌱" }
+  ],
+  "pantry_staples": [
+    { "id": "pan_vegetable_oil", "name_th": "น้ำมันพืช", "default_checked": true },
+    { "id": "pan_fish_sauce", "name_th": "น้ำปลา", "default_checked": true },
+    { "id": "pan_light_soy_sauce", "name_th": "ซีอิ๊วขาว", "default_checked": true },
+    { "id": "pan_oyster_sauce", "name_th": "ซอสหอยนางรม", "default_checked": true },
+    { "id": "pan_sugar", "name_th": "น้ำตาลทราย", "default_checked": true },
+    { "id": "pan_cooked_rice", "name_th": "ข้าวสวย (หุงสุก/ข้าวกล่อง)", "default_checked": true },
+    { "id": "pan_instant_noodle", "name_th": "บะหมี่กึ่งสำเร็จรูป (มาม่า)", "default_checked": false }
+  ],
+  "equipment_catalog": [
+    { "id": "eq_gas_or_induction_stove", "name_th": "เตาแก๊ส / เตาแม่เหล็กไฟฟ้า + กระทะ", "icon": "🍳" },
+    { "id": "eq_microwave", "name_th": "ไมโครเวฟ", "icon": "📟" },
+    { "id": "eq_air_fryer", "name_th": "หม้อทอดไร้น้ำมัน", "icon": "♨️" },
+    { "id": "eq_rice_cooker", "name_th": "หม้อหุงข้าว", "icon": "🍚" }
+  ]
+}

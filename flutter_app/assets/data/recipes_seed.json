@@ -1,0 +1,317 @@
+{
+  "schema_version": "1.0.0",
+  "recipes": [
+    {
+      "id": "rec_001_pork_egg_fried_rice",
+      "name_th": "ข้าวผัดหมูสับไข่ข้นกระทะเดียว",
+      "subtitle_th": "เมนูกันตายยามดึก ผัดในกระทะใบเดียวจบ ไม่ต้องล้างจานเยอะ",
+      "image_asset": "assets/images/recipes/rec_001.webp",
+      "prep_time_minutes": 3,
+      "cook_time_minutes": 7,
+      "difficulty_level": "beginner",
+      "base_servings": 1,
+      "is_one_pan": true,
+      "required_equipment": ["eq_gas_or_induction_stove"],
+      "tags": ["หิวดึก", "กระทะเดียว", "มือใหม่หัดทำ", "ไม่เผ็ด"],
+      "nutrition_per_serving": {
+        "calories_kcal": 540,
+        "protein_g": 24,
+        "carbs_g": 58,
+        "fat_g": 22
+      },
+      "core_ingredients": [
+        {
+          "ingredient_id": "ing_minced_pork",
+          "name_th": "หมูสับ",
+          "amount_per_serving": 4.0,
+          "unit_th": "ช้อนกินข้าวพูน (ประมาณ 80 กรัม)",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": ["ing_sliced_pork", "ing_pork_belly"]
+        },
+        {
+          "ingredient_id": "ing_egg",
+          "name_th": "ไข่ไก่",
+          "amount_per_serving": 1.0,
+          "unit_th": "ฟอง",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": []
+        },
+        {
+          "ingredient_id": "ing_garlic",
+          "name_th": "กระเทียมสับ/ทุบ",
+          "amount_per_serving": 1.0,
+          "unit_th": "ช้อนกินข้าว (ประมาณ 3 กลีบ)",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": ["ing_onion"]
+        },
+        {
+          "ingredient_id": "ing_spring_onion",
+          "name_th": "ต้นหอมซอย",
+          "amount_per_serving": 1.0,
+          "unit_th": "ต้น",
+          "is_essential": false,
+          "scalable": true,
+          "substitutes": []
+        }
+      ],
+      "pantry_ingredients": [
+        {
+          "pantry_id": "pan_cooked_rice",
+          "name_th": "ข้าวสวย",
+          "amount_per_serving": 1.0,
+          "unit_th": "ถ้วย/กล่องเซเว่น",
+          "visual_measurement_hint_th": "ใช้ข้าวเย็นหรือข้าวแช่ตู้เย็นจะผัดร่วนง่ายกว่าข้าวหุงสุกใหม่ๆ"
+        },
+        {
+          "pantry_id": "pan_vegetable_oil",
+          "name_th": "น้ำมันพืช",
+          "amount_per_serving": 1.5,
+          "unit_th": "ช้อนกินข้าว",
+          "visual_measurement_hint_th": "เทให้พอเคลือบก้นกระทะบางๆ ไม่ต้องท่วม"
+        },
+        {
+          "pantry_id": "pan_oyster_sauce",
+          "name_th": "ซอสหอยนางรม",
+          "amount_per_serving": 1.0,
+          "unit_th": "ช้อนกินข้าว (ปาดเรียบ)",
+          "visual_measurement_hint_th": "เทให้เต็มช้อนกินข้าวพอดีขอบ ไม่ต้องล้น"
+        },
+        {
+          "pantry_id": "pan_light_soy_sauce",
+          "name_th": "ซีอิ๊วขาว",
+          "amount_per_serving": 1.0,
+          "unit_th": "ช้อนกินข้าว",
+          "visual_measurement_hint_th": "เหยาะลงช้อนกินข้าวให้เต็มพอดี"
+        },
+        {
+          "pantry_id": "pan_sugar",
+          "name_th": "น้ำตาลทราย",
+          "amount_per_serving": 0.5,
+          "unit_th": "ช้อนชา",
+          "visual_measurement_hint_th": "ตักแค่ครึ่งช้อนชาเล็ก (หรือปลายช้อนกินข้าวเล็กน้อย)"
+        }
+      ],
+      "steps": [
+        {
+          "step_number": 1,
+          "title_th": "เจียวกระเทียมให้หอม",
+          "instruction_th": "ตั้งกระทะไฟกลาง ใส่น้ำมันพืชและกระเทียมลงไปผัดพร้อมกันตั้งแต่กระทะยังไม่ร้อนจัด",
+          "visual_cue_th": "สังเกตว่ากระเทียมเริ่มมีฟองอากาศปุดๆ รอบๆ และเปลี่ยนเป็นสีเหลืองทองอ่อนๆ ส่งกลิ่นหอม",
+          "timer_seconds": 45,
+          "warning_tip_th": "ถ้ากระเทียมเริ่มเปลี่ยนเป็นสีน้ำตาลเข้ม ให้รีบหรี่ไฟลงทันที"
+        },
+        {
+          "step_number": 2,
+          "title_th": "รวนหมูสับให้สุก",
+          "instruction_th": "ใส่หมูสับลงไป ใช้ตะหลิวยีให้หมูสับกระจายตัวไม่จับเป็นก้อนใหญ่ ผัดด้วยไฟกลาง",
+          "visual_cue_th": "ผัดจนเนื้อหมูเปลี่ยนจาก 'สีชมพู' เป็น 'สีขาวอมเทา' ทั้งหมด และน้ำที่ออกมาจากหมูเริ่มงวดลง",
+          "timer_seconds": 120,
+          "warning_tip_th": "ห้ามใส่ข้าวก่อนหมูสุกเด็ดขาด เพราะหมูจะคาวและสุกยาก"
+        },
+        {
+          "step_number": 3,
+          "title_th": "ตอกไข่และยีพอสุก",
+          "instruction_th": "ดันหมูสับไปไว้ขอบกระทะด้านหนึ่ง ตอกไข่ไก่ลงในพื้นที่ว่าง ยีไข่แดงกับไข่ขาวให้พอเข้ากัน รอให้เซตตัวนิดนึงค่อยผัดรวมกับหมู",
+          "visual_cue_th": "รอจนขอบไข่เริ่มสุกเป็นแผ่นนิ่มๆ (ตรงกลางยังเยิ้มนิดๆ) แล้วค่อยยีรวมกับหมู ไข่จะเกาะเป็นชิ้นสวย",
+          "timer_seconds": 45,
+          "warning_tip_th": "ถ้ารีบคนทันทีที่ตอกไข่ ไข่จะเละและแฉะ"
+        },
+        {
+          "step_number": 4,
+          "title_th": "ใส่ข้าวและปรุงรส",
+          "instruction_th": "ใส่ข้าวสวย ตามด้วยซอสหอยนางรม ซีอิ๊วขาว และน้ำตาลทราย เร่งไฟแรงขึ้นเล็กน้อยแล้วใช้ตะหลิวบี้ก้อนข้าวให้แตกและคลุกให้เข้ากัน",
+          "visual_cue_th": "เม็ดข้าวเปลี่ยนเป็นสีน้ำตาลอ่อนเสมอกันทุกเม็ด ไม่เหลือข้าวสีขาวเป็นก้อน",
+          "timer_seconds": 90,
+          "warning_tip_th": "เวลาบี้ข้าว ให้ใช้หลังตะหลิวกดเบาๆ อย่าบดแรงจนเม็ดข้าวเละ"
+        }
+      ],
+      "taste_fixers": [
+        {
+          "problem_th": "เผลอทำเค็มไป",
+          "solution_th": "เติมข้าวสวยเพิ่ม 2-3 ช้อนโต๊ะ หรือตัดด้วยน้ำตาลทรายเพิ่มอีกปลายช้อนชา แล้วผัดให้เข้ากัน"
+        },
+        {
+          "problem_th": "รสยังจืดไป",
+          "solution_th": "เหยาะซีอิ๊วขาวหรือน้ำปลาลงที่ 'ขอบกระทะร้อนๆ' ครึ่งช้อนกินข้าว แล้วรีบผัดคลุก"
+        },
+        {
+          "problem_th": "ข้าวแฉะเกินไป",
+          "solution_th": "แผ่ข้าวให้กระจายทั่วกระทะ เปิดไฟกลางค่อนแรงแล้วทิ้งไว้ไม่ต้องคนประมาณ 30-45 วินาทีเพื่อไล่ความชื้น"
+        }
+      ],
+      "leftover_chain_recipe_ids": ["rec_002_cabbage_pork_stir_fry", "rec_003_minced_pork_omelet"]
+    },
+    {
+      "id": "rec_002_cabbage_pork_stir_fry",
+      "name_th": "กะหล่ำปลีผัดน้ำปลาหมูสามชั้น",
+      "subtitle_th": "ใช้ของเหลือในตู้เย็นแค่ 3 อย่าง หอมกลิ่นน้ำปลาไหม้กระทะ",
+      "image_asset": "assets/images/recipes/rec_002.webp",
+      "prep_time_minutes": 4,
+      "cook_time_minutes": 6,
+      "difficulty_level": "beginner",
+      "base_servings": 1,
+      "is_one_pan": true,
+      "required_equipment": ["eq_gas_or_induction_stove"],
+      "tags": ["กับข้าว", "กระทะเดียว", "ผักกรอบ"],
+      "nutrition_per_serving": {
+        "calories_kcal": 380,
+        "protein_g": 16,
+        "carbs_g": 12,
+        "fat_g": 30
+      },
+      "core_ingredients": [
+        {
+          "ingredient_id": "ing_cabbage",
+          "name_th": "กะหล่ำปลีหั่นชิ้น",
+          "amount_per_serving": 2.0,
+          "unit_th": "อุ้งมือ (ประมาณครึ่งหัวเล็ก)",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": ["ing_chinese_kale", "ing_morning_glory"]
+        },
+        {
+          "ingredient_id": "ing_pork_belly",
+          "name_th": "หมูสามชั้นหั่นชิ้น",
+          "amount_per_serving": 4.0,
+          "unit_th": "ช้อนกินข้าว",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": ["ing_sliced_pork", "ing_minced_pork"]
+        },
+        {
+          "ingredient_id": "ing_garlic",
+          "name_th": "กระเทียมบุบ",
+          "amount_per_serving": 1.0,
+          "unit_th": "ช้อนกินข้าว",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": []
+        }
+      ],
+      "pantry_ingredients": [
+        {
+          "pantry_id": "pan_fish_sauce",
+          "name_th": "น้ำปลา",
+          "amount_per_serving": 1.5,
+          "unit_th": "ช้อนกินข้าว",
+          "visual_measurement_hint_th": "ราดวนรอบขอบกระทะร้อนๆ อย่าเทลงบนผักตรงๆ"
+        },
+        {
+          "pantry_id": "pan_sugar",
+          "name_th": "น้ำตาลทราย",
+          "amount_per_serving": 0.5,
+          "unit_th": "ช้อนชา",
+          "visual_measurement_hint_th": "ช่วยตัดรสเค็มของน้ำปลาให้กลมกล่อม"
+        }
+      ],
+      "steps": [
+        {
+          "step_number": 1,
+          "title_th": "เจียวมันหมูสามชั้นและกระเทียม",
+          "instruction_th": "ใส่น้ำมันนิดเดียว (หรือใส่หมูสามชั้นลงไปคั่วไฟกลางเลย) จนหมูสุกเหลืองแล้วใส่กระเทียมลงไปผัด",
+          "visual_cue_th": "ขอบหมูสามชั้นเริ่มเกรียมสีทองและมีน้ำมันใสๆ ออกมาจากหมู",
+          "timer_seconds": 120,
+          "warning_tip_th": "ระวังน้ำมันกระเด็น ใช้ไฟกลางค่อนอ่อนช่วงแรก"
+        },
+        {
+          "step_number": 2,
+          "title_th": "ผัดกะหล่ำปลีไฟแรง + ฉ่าด้วยน้ำปลา",
+          "instruction_th": "เร่งไฟแรง ใส่กะหล่ำปลีลงไป แล้วเหยาะน้ำปลารอบๆ ขอบกระทะ โรยน้ำตาลทราย ผัดเร็วๆ แค่พอกะหล่ำปลีสลด",
+          "visual_cue_th": "ใบกะหล่ำปลีเริ่มใสขึ้นเล็กน้อยแต่ก้านยังกรอบอยู่ (อย่าผัดนานจนผักเหี่ยวเละ)",
+          "timer_seconds": 60,
+          "warning_tip_th": "เมื่อราดน้ำปลาที่ขอบกระทะแล้ว รอ 3 วินาทีให้มีกลิ่นหอมไหม้ก่อนค่อยผัดคลุก"
+        }
+      ],
+      "taste_fixers": [
+        {
+          "problem_th": "น้ำปลาเค็มโดดเกินไป",
+          "solution_th": "เติมน้ำเปล่า 2 ช้อนกินข้าว และน้ำตาลทรายอีกครึ่งช้อนชา คลุกเร็วๆ แล้วปิดไฟ"
+        }
+      ],
+      "leftover_chain_recipe_ids": ["rec_001_pork_egg_fried_rice"]
+    },
+    {
+      "id": "rec_003_minced_pork_omelet",
+      "name_th": "ไข่เจียวหมูสับฟูกรอบไม่อมน้ำมัน",
+      "subtitle_th": "มีแค่ไข่กับหมูสับก็รอดตาย ทำเสร็จใน 5 นาที",
+      "image_asset": "assets/images/recipes/rec_003.webp",
+      "prep_time_minutes": 2,
+      "cook_time_minutes": 4,
+      "difficulty_level": "beginner",
+      "base_servings": 1,
+      "is_one_pan": true,
+      "required_equipment": ["eq_gas_or_induction_stove"],
+      "tags": ["หิวดึก", "5 นาที", "กระทะเดียว"],
+      "nutrition_per_serving": {
+        "calories_kcal": 410,
+        "protein_g": 21,
+        "carbs_g": 3,
+        "fat_g": 35
+      },
+      "core_ingredients": [
+        {
+          "ingredient_id": "ing_egg",
+          "name_th": "ไข่ไก่",
+          "amount_per_serving": 2.0,
+          "unit_th": "ฟอง",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": []
+        },
+        {
+          "ingredient_id": "ing_minced_pork",
+          "name_th": "หมูสับ",
+          "amount_per_serving": 2.0,
+          "unit_th": "ช้อนกินข้าว",
+          "is_essential": true,
+          "scalable": true,
+          "substitutes": ["ing_spring_onion", "ing_onion", "ing_tomato"]
+        }
+      ],
+      "pantry_ingredients": [
+        {
+          "pantry_id": "pan_fish_sauce",
+          "name_th": "น้ำปลา",
+          "amount_per_serving": 0.5,
+          "unit_th": "ช้อนกินข้าว",
+          "visual_measurement_hint_th": "ไข่ 2 ฟองใช้น้ำปลาครึ่งช้อนกินข้าวจะเค็มกำลังดี ไม่ต้องใส่น้ำปลาเยอะเกิน"
+        },
+        {
+          "pantry_id": "pan_vegetable_oil",
+          "name_th": "น้ำมันพืช",
+          "amount_per_serving": 3.0,
+          "unit_th": "ช้อนกินข้าว",
+          "visual_measurement_hint_th": "รอน้ำมันร้อนจัดก่อนเทไข่ ไข่จะฟูและไม่อมน้ำมัน"
+        }
+      ],
+      "steps": [
+        {
+          "step_number": 1,
+          "title_th": "ตีไข่กับหมูสับและน้ำปลา",
+          "instruction_th": "ตอกไข่ 2 ฟองใส่ถ้วย ใส่หมูสับและน้ำปลาครึ่งช้อนกินข้าว ใช้ส้อมตีเร็วๆ ให้หมูสับกระจายและขึ้นฟองอากาศ",
+          "visual_cue_th": "เนื้อไข่เป็นสีเหลืองเนียน มีฟองอากาศเล็กๆ เต็มผิวหน้า และหมูสับไม่จับเป็นก้อน",
+          "timer_seconds": 45,
+          "warning_tip_th": "ถ้าหมูสับยังเป็นก้อนใหญ่ ตอนทอดหมูตรงกลางจะไม่สุก"
+        },
+        {
+          "step_number": 2,
+          "title_th": "ทอดในน้ำมันร้อนจัด",
+          "instruction_th": "ตั้งกระทะไฟกลางค่อนแรง รอจนน้ำมันร้อนแล้วเทไข่ลงไปจากที่สูงเล็กน้อย ทอดจนด้านล่างเหลืองทองแล้วพลิกกลับด้าน",
+          "visual_cue_th": "ขอบไข่เจียวเป็นสีเหลืองทองกรอบ และตรงกลางไม่เหลวเป็นน้ำ",
+          "timer_seconds": 90,
+          "warning_tip_th": "ห้ามเทไข่ตอนน้ำมันยังไม่ร้อนเด็ดขาด ไม่งั้นไข่จะจมและอมน้ำมัน"
+        }
+      ],
+      "taste_fixers": [
+        {
+          "problem_th": "ไข่เจียวอมน้ำมัน",
+          "solution_th": "เร่งไฟแรงขึ้นในช่วง 10 วินาทีสุดท้ายก่อนตักขึ้น ความร้อนจะช่วยดันน้ำมันออกจากเนื้อไข่"
+        }
+      ],
+      "leftover_chain_recipe_ids": ["rec_001_pork_egg_fried_rice"]
+    }
+  ]
+}

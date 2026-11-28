@@ -1,0 +1,20 @@
+# MidnightChef — 12 Thai Fridge Ingredient Classes (YOLO Format)
+path: ../datasets/thai_fridge_ingredients
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 12
+names:
+  0: minced_pork
+  1: sliced_pork
+  2: pork_belly
+  3: egg
+  4: cabbage
+  5: chinese_kale
+  6: morning_glory
+  7: onion
+  8: tomato
+  9: garlic
+  10: chili
+  11: spring_onion

@@ -1,0 +1,12 @@
+minced_pork
+sliced_pork
+pork_belly
+egg
+cabbage
+chinese_kale
+morning_glory
+onion
+tomato
+garlic
+chili
+spring_onion

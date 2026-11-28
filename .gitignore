@@ -1,0 +1,29 @@
+# Environment & Secrets (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+!.env.example.json
+**/supabase_keys.dart
+
+# Python & ML Training Artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+ml_pipeline/runs/
+ml_pipeline/datasets/
+*.pt
+*.onnx
+
+# Allow only the final quantized TFLite model inside flutter_app/assets/ml/
+!flutter_app/assets/ml/*.tflite
+
+# Flutter / Dart / macOS / iOS / Android
+.dart_tool/
+.packages
+build/
+**/build/
+Flutter/ephemeral/
+*.iml
+.DS_Store
