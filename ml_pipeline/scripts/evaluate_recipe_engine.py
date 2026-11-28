@@ -45,7 +45,19 @@ def scale_quantity(
     if is_condiment:
         raw = max(min_amount * serving_ratio, min(max_amount * serving_ratio, raw))
     rounded = round(raw * 2) / 2.0
-    return max(0.25, rounded)
+    if rounded < 0.25:
+        rounded = 0.25
+    if is_condiment:
+        scaled_min = min_amount * serving_ratio
+        scaled_max = max_amount * serving_ratio
+        if rounded > scaled_max:
+            stepped_down = int(scaled_max * 2) / 2.0
+            rounded = stepped_down if stepped_down >= scaled_min else scaled_max
+        elif rounded < scaled_min:
+            import math
+            stepped_up = math.ceil(scaled_min * 2) / 2.0
+            rounded = stepped_up if stepped_up <= scaled_max else scaled_min
+    return rounded
 
 
 class MidnightChefV2VerificationTest(unittest.TestCase):
@@ -148,6 +160,19 @@ class MidnightChefV2VerificationTest(unittest.TestCase):
             max_amount=2.5,
         )
         self.assertEqual(scaled, 2.5)
+
+        # Rounding must never push a clamped condiment above max_amount (2.3)
+        clamped_after_round = scale_quantity(
+            base_amount=2.0,
+            target_servings=1,
+            base_servings=1,
+            portion="large",
+            is_condiment=True,
+            min_amount=0.5,
+            max_amount=2.3,
+        )
+        self.assertLessEqual(clamped_after_round, 2.3)
+        self.assertEqual(clamped_after_round, 2.0)
 
 
 if __name__ == "__main__":
