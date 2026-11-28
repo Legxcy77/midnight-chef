@@ -99,7 +99,7 @@ void main() {
       addTearDown(container.dispose);
 
       await container.read(catalogProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final notifier = container.read(kitchenProfileProvider.notifier);
       await notifier.toggleDietaryRestriction('contains_nuts');
@@ -160,7 +160,7 @@ void main() {
       addTearDown(container.dispose);
 
       await container.read(catalogProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final notifier = container.read(kitchenProfileProvider.notifier);
       await notifier.addIngredient(testCatalog.freshIngredients.last); // egg
@@ -241,3 +241,4 @@ void main() {
     });
   });
 }
+

@@ -141,7 +141,7 @@ void main() {
 
       await container.read(catalogProvider.future);
       await container.read(allRecipesProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final notifier = container.read(kitchenProfileProvider.notifier);
 
@@ -238,8 +238,15 @@ void main() {
       expect(find.text('วัตถุดิบที่เลือกไว้ (1)'), findsOneWidget);
 
       // Select Large portion & Marinated prep state
-      await tester.tap(find.widgetWithText(ChoiceChip, 'เยอะ'));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'หมักปรุงรส'));
+      final largeChip = find.widgetWithText(ChoiceChip, 'เยอะ');
+      await tester.ensureVisible(largeChip);
+      await tester.pumpAndSettle();
+      await tester.tap(largeChip);
+      await tester.pumpAndSettle();
+      final marinatedChip = find.widgetWithText(ChoiceChip, 'หมักปรุงรส');
+      await tester.ensureVisible(marinatedChip);
+      await tester.pumpAndSettle();
+      await tester.tap(marinatedChip);
       await tester.pumpAndSettle();
 
       // Confirm & save into KitchenProfileNotifier

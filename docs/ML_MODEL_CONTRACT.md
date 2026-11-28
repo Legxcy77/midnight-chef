@@ -36,3 +36,4 @@
 3. ตรวจสอบ Input/Output Tensor Shape & Type จริงของไฟล์ `.tflite` ที่ได้ (ด้วย Python `tf.lite.Interpreter` หรือ Netron)
 4. วางไฟล์ที่ `flutter_app/assets/ml/yolo11n_ingredients_fp16.tflite` และประกาศใน `pubspec.yaml`
 5. สร้าง `TfliteSnapDetectService implements SnapDetectService` และสลับใน `snapDetectServiceProvider`
+

@@ -366,7 +366,7 @@ void main() {
 
       await container.read(catalogProvider.future);
       await container.read(allRecipesProvider.future);
-      await container.read(kitchenProfileProvider.future);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final matches = container.read(matchedRecipesProvider).requireValue;
       expect(matches.length, 1);

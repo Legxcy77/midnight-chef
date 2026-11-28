@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_chef/core/utils/kitchen_scaler.dart';
 import 'package:midnight_chef/data/repositories/local_recipe_repository.dart';
 import 'package:midnight_chef/data/services/mock_snap_detect_service.dart';
 import 'package:midnight_chef/domain/models/recipe_models.dart';
@@ -114,7 +113,7 @@ void main() {
       addTearDown(container.dispose);
 
       await container.read(catalogProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final mockSnap = MockSnapDetectService(
         simulatedDetections: const [
@@ -147,16 +146,32 @@ void main() {
       await tester.pumpAndSettle();
 
       // High-confidence "ไข่ไก่" MUST be staged as pending, NOT confirmed (0 confirmed so far)
-      expect(find.text('วัตถุดิบที่ยืนยันแล้ว (0 รายการ)'), findsOneWidget);
       expect(find.text('AI ตรวจพบวัตถุดิบ (รอคุณกดยืนยัน)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('วัตถุดิบที่ยืนยันแล้ว (0 รายการ)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('วัตถุดิบที่ยืนยันแล้ว (0 รายการ)'), findsOneWidget);
 
       // Explicitly confirm "ไข่ไก่"
-      await tester.tap(find.byTooltip('ยืนยัน ไข่ไก่'));
+      final confirmEggBtn = find.byTooltip('ยืนยัน ไข่ไก่');
+      await tester.ensureVisible(confirmEggBtn);
       await tester.pumpAndSettle();
+      await tester.tap(confirmEggBtn);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('วัตถุดิบที่ยืนยันแล้ว (1 รายการ)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('วัตถุดิบที่ยืนยันแล้ว (1 รายการ)'), findsOneWidget);
 
       // Reject ambiguous pork item
-      await tester.tap(find.text('ปฏิเสธ'));
+      final rejectBtn = find.text('ปฏิเสธ');
+      await tester.ensureVisible(rejectBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(rejectBtn);
       await tester.pumpAndSettle();
 
       // Save into My Kitchen

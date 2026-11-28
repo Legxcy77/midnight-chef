@@ -140,8 +140,7 @@ void main() {
       addTearDown(container.dispose);
 
       // Allow async _init() to complete
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final state = container.read(kitchenProfileProvider);
       expect(state.hasError, isTrue);
@@ -162,7 +161,7 @@ void main() {
       addTearDown(container.dispose);
 
       await container.read(catalogProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final notifier = container.read(kitchenProfileProvider.notifier);
       final pork = testCatalog.freshIngredients.first;

@@ -188,7 +188,7 @@ void main() {
 
       await container.read(catalogProvider.future);
       await container.read(allRecipesProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
 
       final notifier = container.read(kitchenProfileProvider.notifier);
 
@@ -234,7 +234,7 @@ void main() {
 
       await container.read(catalogProvider.future);
       await container.read(allRecipesProvider.future);
-      await Future<void>.delayed(Duration.zero);
+      await container.read(kitchenProfileProvider.notifier).ensureInitialized();
       await container
           .read(kitchenProfileProvider.notifier)
           .addIngredient(testCatalog.freshIngredients.first); // egg

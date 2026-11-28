@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/utils/kitchen_scaler.dart';
 import '../../data/datasources/local_json_datasource.dart';
 import '../../data/repositories/local_recipe_repository.dart';
 import '../../data/services/mock_snap_detect_service.dart';
@@ -35,17 +36,23 @@ final kitchenProfileProvider =
 
 class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile>> {
   final Ref _ref;
+  late final Future<void> _initFuture;
 
   KitchenProfileNotifier(this._ref) : super(const AsyncValue.loading()) {
-    _init();
+    _initFuture = _init();
   }
+
+  Future<void> ensureInitialized() => _initFuture;
 
   Future<void> _init() async {
     try {
       final catalog = await _ref.read(catalogProvider.future);
-      final profile = await _ref.read(kitchenProfileRepositoryProvider).loadProfile(catalog);
+      final profile =
+          await _ref.read(kitchenProfileRepositoryProvider).loadProfile(catalog);
+      if (!mounted) return;
       state = AsyncValue.data(profile);
     } catch (e, st) {
+      if (!mounted) return;
       state = AsyncValue.error(e, st);
     }
   }
