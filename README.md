@@ -1,31 +1,31 @@
-# 🍳 MidnightChef (เชฟยามดึก)
+#  MidnightChef (เชฟยามดึก)
 
 > **AI Kitchen Assistant for Beginners & Late-Night Cravings**  
 > เปลี่ยนของเหลือในตู้เย็นให้กลายเป็นเมนูที่ทำได้จริง พร้อมโหมดจับมือทำทีละขั้นตอน (Flutter + On-Device YOLO11n · 0-Cost Architecture)
 
 ---
 
-## ✨ จุดเด่นของระบบ (Key Features)
+##  จุดเด่นของระบบ (Key Features)
 
-1. **📷 On-Device AI Ingredient Scanner + Human-in-the-Loop**
+1. ** On-Device AI Ingredient Scanner + Human-in-the-Loop**
    - สแกนวัตถุดิบสดในตู้เย็นด้วยโมเดล **YOLO11n (TFLite / CoreML)** แบบ Offline 100% ไม่เสียค่า API
    - โฟกัส 12 วัตถุดิบหลักประจำตู้เย็นไทย (*หมูสับ, หมูชิ้น, หมูสามชั้น, ไข่ไก่, กะหล่ำปลี, คะน้า, ผักบุ้ง, หอมหัวใหญ่, มะเขือเทศ, กระเทียม, พริก, ต้นหอม*)
    - ระบบ **Confidence Gate & Top-2 Disambiguation**: หากวัตถุดิบอยู่ในถุงพลาสติกหรือความมั่นใจก้ำกึ่ง (45%–69%) ระบบจะขึ้นตัวเลือก Top-2 ให้จิ้มยืนยันทันที พร้อมโหมด **Quick Tap** สำหรับวันขี้เกียจเปิดกล้อง
-2. **🧂 My Kitchen Setup (ตั้งค่าครัวครั้งเดียวจบ)**
+2. ** My Kitchen Setup (ตั้งค่าครัวครั้งเดียวจบ)**
    - บันทึกเครื่องปรุงติดบ้าน (*น้ำมัน, น้ำปลา, ซีอิ๊วขาว, ซอสหอยนางรม, น้ำตาล, ข้าวสวย*) และอุปกรณ์ที่มี (*เตาแก๊ส, ไมโครเวฟ, หม้อทอดไร้น้ำมัน, หม้อหุงข้าว*) ลง Local Storage ไม่ต้องสแกนซ้ำทุกรอบ
-3. **🎯 Smart Recipe Matching & Calorie Estimator**
+3. ** Smart Recipe Matching & Calorie Estimator**
    - แยกเมนูชัดเจนระหว่าง **"พร้อมทำทันที (ครบ 100%)"** กับ **"ขาดอีกแค่ 1 อย่าง (Missing 1)"**
    - รองรับการใช้วัตถุดิบทดแทนอัตโนมัติ (เช่น ใช้ *หมูชิ้น* แทน *หมูสับ*)
    - ตัวกรอง **กระทะเดียว/ล้างน้อย (One-Pan)** และแสดง **แคลอรี & โปรตีนต่อจาน** ตั้งแต่วันแรก
-4. **👨‍🍳 Step-by-Step Cooking Mode (ออกแบบเพื่อคนทำอาหารไม่เป็น)**
+4. ** Step-by-Step Cooking Mode (ออกแบบเพื่อคนทำอาหารไม่เป็น)**
    - **Real Kitchen Units & Serving Scaler:** ตวงเครื่องปรุงด้วยหน่วย **"ช้อนกินข้าว / ช้อนชา"** พร้อมปรับจำนวนจาน (`1x`, `2x`, `3x`) ที่ปัดเศษหน่วยช้อนและคำนวณแคลอรีใหม่อัตโนมัติ
    - **Visual Cue:** บอกจุดสังเกตความสุกชัดเจนในทุกขั้นตอน
    - **Built-in Countdown Timer & Wakelock:** จับเวลาในหน้าการ์ดพร้อมสั่นเตือน และล็อกหน้าจอไม่ให้ดับระหว่างมือเปื้อน
-   - **Taste Fixer (🆘 แก้รสพลาด):** ทริคกู้ชีพทันทีเมื่อเผลอทำเค็มไป จืดไป หรือแฉะไป
+   - **Taste Fixer (แก้รสพลาด):** ทริคกู้ชีพทันทีเมื่อเผลอทำเค็มไป จืดไป หรือแฉะไป
 
 ---
 
-## 🏗️ สถาปัตยกรรมระบบ (System Architecture)
+## สถาปัตยกรรมระบบ (System Architecture)
 
 ```text
 midnight-chef/
@@ -63,7 +63,7 @@ midnight-chef/
 
 ---
 
-## 🚀 Roadmap การพัฒนา (4 Milestones)
+##  Roadmap การพัฒนา (4 Milestones)
 
 - [x] **Milestone 1: Foundation & Data Contract** — วางโครงสร้าง Monorepo, JSON Schema, และ Core Domain Services (`KitchenScaler`, `RecipeMatchingService`, `YoloEvaluationService`)
 - [ ] **Milestone 2: Python ML Pipeline & On-Device YOLO** — เก็บ Dataset 12 คลาส (Open Dataset 70% + ภาพถ่ายของจริงในถุงพลาสติก 30%), เทรน YOLO11n บน Google Colab, และ Export เป็น FP16 TFLite
@@ -72,7 +72,7 @@ midnight-chef/
 
 ---
 
-## 🛠️ การเริ่มต้นใช้งาน (Getting Started)
+##  การเริ่มต้นใช้งาน (Getting Started)
 
 ### 1. ฝั่ง Machine Learning (`ml_pipeline/`)
 ```bash
