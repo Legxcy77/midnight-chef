@@ -13,7 +13,7 @@ final recipeRepositoryProvider = Provider<RecipeRepository>((ref) {
 });
 
 final kitchenProfileRepositoryProvider = Provider<KitchenProfileRepository>((ref) {
-  return LocalKitchenProfileRepository();
+  return LocalKitchenProfileRepository(storage: HiveKeyValueStorage());
 });
 
 final snapDetectServiceProvider = Provider<SnapDetectService>((ref) {
@@ -54,30 +54,126 @@ class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile
     await _ref.read(kitchenProfileRepositoryProvider).saveProfile(updated);
     state = AsyncValue.data(updated);
   }
+
+  /// Adds an ingredient using its canonical catalog entry, preventing duplicate canonical IDs.
+  Future<void> addIngredient(
+    FreshIngredientCatalogItem item, {
+    RoughPortion portion = RoughPortion.normal,
+    PreparationState? preparationState,
+  }) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+
+    final bool exists =
+        current.ingredients.any((i) => i.canonicalId == item.id);
+    if (exists) return;
+
+    final supported = item.supportedPrepStates;
+    final resolvedPrep = (preparationState != null &&
+            supported.contains(preparationState))
+        ? preparationState
+        : (supported.isNotEmpty ? supported.first : PreparationState.raw);
+
+    final updatedList = List<KitchenIngredient>.from(current.ingredients)
+      ..add(
+        KitchenIngredient(
+          canonicalId: item.id,
+          nameTh: item.nameTh,
+          userConfirmed: true,
+          preparationState: resolvedPrep,
+          portion: portion,
+          allergens: item.allergens,
+          allergenVerified: item.allergenVerified,
+          source: IngredientSource.manualSearch,
+        ),
+      );
+    await updateProfile(current.copyWith(ingredients: updatedList));
+  }
+
+  Future<void> removeIngredient(String canonicalId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final updatedList = current.ingredients
+        .where((i) => i.canonicalId != canonicalId)
+        .toList();
+    await updateProfile(current.copyWith(ingredients: updatedList));
+  }
+
+  Future<void> updateIngredientPortion(
+    String canonicalId,
+    RoughPortion portion,
+  ) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final updatedList = current.ingredients
+        .map((i) =>
+            i.canonicalId == canonicalId ? i.copyWith(portion: portion) : i)
+        .toList();
+    await updateProfile(current.copyWith(ingredients: updatedList));
+  }
+
+  Future<void> updateIngredientPrepState(
+    String canonicalId,
+    PreparationState prepState,
+    IngredientsCatalog catalog,
+  ) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final catalogItem = catalog.findFreshById(canonicalId);
+    if (catalogItem != null &&
+        !catalogItem.supportedPrepStates.contains(prepState)) {
+      return;
+    }
+    final updatedList = current.ingredients
+        .map((i) => i.canonicalId == canonicalId
+            ? i.copyWith(preparationState: prepState)
+            : i)
+        .toList();
+    await updateProfile(current.copyWith(ingredients: updatedList));
+  }
+
+  Future<void> toggleEquipment(String equipmentId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final updated = Set<String>.from(current.equipmentIds);
+    if (updated.contains(equipmentId)) {
+      if (updated.length <= 1) return; // Require at least 1 equipment item
+      updated.remove(equipmentId);
+    } else {
+      updated.add(equipmentId);
+    }
+    await updateProfile(current.copyWith(equipmentIds: updated));
+  }
+
+  Future<void> togglePantry(String pantryId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final updated = Set<String>.from(current.pantryIds);
+    if (updated.contains(pantryId)) {
+      updated.remove(pantryId);
+    } else {
+      updated.add(pantryId);
+    }
+    await updateProfile(current.copyWith(pantryIds: updated));
+  }
+
+  Future<void> toggleDietaryRestriction(String restrictionId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final updated = Set<String>.from(current.dietaryRestrictions);
+    if (updated.contains(restrictionId)) {
+      updated.remove(restrictionId);
+    } else {
+      updated.add(restrictionId);
+    }
+    await updateProfile(current.copyWith(dietaryRestrictions: updated));
+  }
 }
 
-final confirmedIngredientsProvider =
-    StateProvider<List<KitchenIngredient>>((ref) {
-  return const [
-    KitchenIngredient(
-      canonicalId: 'ing_minced_pork',
-      nameTh: 'หมูสับ',
-      userConfirmed: true,
-      source: IngredientSource.quickTap,
-    ),
-    KitchenIngredient(
-      canonicalId: 'ing_egg',
-      nameTh: 'ไข่ไก่',
-      userConfirmed: true,
-      source: IngredientSource.quickTap,
-    ),
-    KitchenIngredient(
-      canonicalId: 'ing_garlic',
-      nameTh: 'กระเทียม',
-      userConfirmed: true,
-      source: IngredientSource.quickTap,
-    ),
-  ];
+final confirmedIngredientsProvider = Provider<List<KitchenIngredient>>((ref) {
+  final profile = ref.watch(kitchenProfileProvider).valueOrNull;
+  if (profile == null) return const [];
+  return profile.ingredients;
 });
 
 final filterOnePanOnlyProvider = StateProvider<bool>((ref) => false);

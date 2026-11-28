@@ -9,9 +9,27 @@ enum PreparationState {
 
   final String labelTh;
   const PreparationState(this.labelTh);
+
+  static PreparationState fromString(String? value) {
+    for (final state in PreparationState.values) {
+      if (state.name == value) return state;
+    }
+    return PreparationState.raw;
+  }
 }
 
-enum IngredientSource { detected, quickTap, manualSearch }
+enum IngredientSource {
+  detected,
+  quickTap,
+  manualSearch;
+
+  static IngredientSource fromString(String? value) {
+    for (final src in IngredientSource.values) {
+      if (src.name == value) return src;
+    }
+    return IngredientSource.quickTap;
+  }
+}
 
 /// ผลลัพธ์ดิบจากโมเดล YOLO (ห้ามส่งเข้า Recipe Matching Engine โดยตรง ต้องผ่านการยืนยันจากผู้ใช้ก่อน)
 class DetectedIngredient {
@@ -68,20 +86,99 @@ class KitchenIngredient {
       source: source,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'canonical_id': canonicalId,
+        'name_th': nameTh,
+        'user_confirmed': userConfirmed,
+        'preparation_state': preparationState.name,
+        'portion': portion.name,
+        'allergens': allergens,
+        'allergen_verified': allergenVerified,
+        'source': source.name,
+      };
+
+  factory KitchenIngredient.fromJson(Map<String, dynamic> json) {
+    final portionName = json['portion'] as String?;
+    final parsedPortion = RoughPortion.values.firstWhere(
+      (p) => p.name == portionName,
+      orElse: () => RoughPortion.normal,
+    );
+    return KitchenIngredient(
+      canonicalId: json['canonical_id'] as String,
+      nameTh: json['name_th'] as String,
+      userConfirmed: json['user_confirmed'] as bool? ?? false,
+      preparationState:
+          PreparationState.fromString(json['preparation_state'] as String?),
+      portion: parsedPortion,
+      allergens: (json['allergens'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      allergenVerified: json['allergen_verified'] as bool? ?? false,
+      source: IngredientSource.fromString(json['source'] as String?),
+    );
+  }
 }
 
 class UserKitchenProfile {
+  final List<KitchenIngredient> ingredients;
   final Set<String> pantryIds;
   final Set<String> equipmentIds;
   final Set<String> dietaryRestrictions;
   final bool safetyDisclaimerAccepted;
 
   const UserKitchenProfile({
+    this.ingredients = const [],
     required this.pantryIds,
     required this.equipmentIds,
     this.dietaryRestrictions = const {},
     this.safetyDisclaimerAccepted = true,
   });
+
+  UserKitchenProfile copyWith({
+    List<KitchenIngredient>? ingredients,
+    Set<String>? pantryIds,
+    Set<String>? equipmentIds,
+    Set<String>? dietaryRestrictions,
+    bool? safetyDisclaimerAccepted,
+  }) {
+    return UserKitchenProfile(
+      ingredients: ingredients ?? this.ingredients,
+      pantryIds: pantryIds ?? this.pantryIds,
+      equipmentIds: equipmentIds ?? this.equipmentIds,
+      dietaryRestrictions: dietaryRestrictions ?? this.dietaryRestrictions,
+      safetyDisclaimerAccepted:
+          safetyDisclaimerAccepted ?? this.safetyDisclaimerAccepted,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'ingredients': ingredients.map((e) => e.toJson()).toList(),
+        'pantry_ids': pantryIds.toList(),
+        'equipment_ids': equipmentIds.toList(),
+        'dietary_restrictions': dietaryRestrictions.toList(),
+        'safety_disclaimer_accepted': safetyDisclaimerAccepted,
+      };
+
+  factory UserKitchenProfile.fromJson(Map<String, dynamic> json) {
+    return UserKitchenProfile(
+      ingredients: (json['ingredients'] as List<dynamic>? ?? const [])
+          .map((e) => KitchenIngredient.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      pantryIds: (json['pantry_ids'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toSet(),
+      equipmentIds: (json['equipment_ids'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toSet(),
+      dietaryRestrictions:
+          (json['dietary_restrictions'] as List<dynamic>? ?? const [])
+              .map((e) => e as String)
+              .toSet(),
+      safetyDisclaimerAccepted:
+          json['safety_disclaimer_accepted'] as bool? ?? true,
+    );
+  }
 
   static const String kSafetyDisclaimerTh =
       'ข้อควรระวัง: แอปพลิเคชันนี้เป็นเพียงผู้ช่วยแนะนำสูตรอาหารเบื้องต้น ไม่สามารถรับรองความปลอดสารก่อภูมิแพ้ 100% หรือป้องกันการปนเปื้อนข้าม (Cross-Contamination) ได้ กรุณาตรวจสอบฉลากเครื่องปรุงจริงทุกครั้ง';
@@ -97,6 +194,7 @@ class FreshIngredientCatalogItem {
   final String icon;
   final List<String> allergens;
   final bool allergenVerified;
+  final List<PreparationState> supportedPrepStates;
 
   const FreshIngredientCatalogItem({
     required this.id,
@@ -108,9 +206,14 @@ class FreshIngredientCatalogItem {
     required this.icon,
     this.allergens = const [],
     this.allergenVerified = true,
+    this.supportedPrepStates = const [PreparationState.raw],
   });
 
   factory FreshIngredientCatalogItem.fromJson(Map<String, dynamic> json) {
+    final rawStates =
+        (json['supported_prep_states'] as List<dynamic>? ?? const ['raw'])
+            .map((e) => PreparationState.fromString(e as String?))
+            .toList();
     return FreshIngredientCatalogItem(
       id: json['id'] as String,
       yoloClassId: (json['yolo_class_id'] as num).toInt(),
@@ -125,6 +228,8 @@ class FreshIngredientCatalogItem {
           .map((e) => e as String)
           .toList(),
       allergenVerified: json['allergen_verified'] as bool? ?? false,
+      supportedPrepStates:
+          rawStates.isEmpty ? const [PreparationState.raw] : rawStates,
     );
   }
 }

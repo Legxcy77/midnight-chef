@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'domain/services/recipe_matching_service.dart';
 import 'presentation/providers/app_providers.dart';
 import 'presentation/screens/ingredient_confirm_screen.dart';
 import 'presentation/screens/my_kitchen_screen.dart';
 import 'presentation/screens/recipe_detail_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
   runApp(const ProviderScope(child: MidnightChefApp()));
 }
 
@@ -74,13 +77,7 @@ class MidnightDashboardScreen extends ConsumerWidget {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => MyKitchenScreen(
-                      catalog: catalog,
-                      initialProfile: profile,
-                      onSave: (updated) => ref
-                          .read(kitchenProfileProvider.notifier)
-                          .updateProfile(updated),
-                    ),
+                    builder: (_) => const MyKitchenScreen(),
                   ),
                 );
               },
@@ -162,10 +159,10 @@ class MidnightDashboardScreen extends ConsumerWidget {
                                     confirmedIngredients,
                                 onApply: (updated) {
                                   ref
-                                      .read(
-                                        confirmedIngredientsProvider.notifier,
-                                      )
-                                      .state = updated;
+                                      .read(kitchenProfileProvider.notifier)
+                                      .updateProfile(
+                                        profile.copyWith(ingredients: updated),
+                                      );
                                 },
                               ),
                             ),
