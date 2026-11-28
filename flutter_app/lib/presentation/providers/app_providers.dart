@@ -216,6 +216,8 @@ final confirmedIngredientsProvider = Provider<List<KitchenIngredient>>((ref) {
 });
 
 final filterOnePanOnlyProvider = StateProvider<bool>((ref) => false);
+final filterSoloSurvivalOnlyProvider = StateProvider<bool>((ref) => false);
+final filterMaxDurationMinutesProvider = StateProvider<int?>((ref) => null);
 final filterLeftoverTagProvider = StateProvider<String?>((ref) => null);
 
 /// Match results are computed strictly in the provider layer, never inside UI widgets.
@@ -225,6 +227,8 @@ final matchedRecipesProvider = Provider<AsyncValue<List<RecipeMatch>>>((ref) {
   final profileAsync = ref.watch(kitchenProfileProvider);
   final userIngredients = ref.watch(confirmedIngredientsProvider);
   final onePanOnly = ref.watch(filterOnePanOnlyProvider);
+  final soloOnly = ref.watch(filterSoloSurvivalOnlyProvider);
+  final maxDuration = ref.watch(filterMaxDurationMinutesProvider);
   final leftoverTag = ref.watch(filterLeftoverTagProvider);
 
   if (catalogAsync.isLoading || recipesAsync.isLoading || profileAsync.isLoading) {
@@ -240,7 +244,7 @@ final matchedRecipesProvider = Provider<AsyncValue<List<RecipeMatch>>>((ref) {
     return AsyncValue.error(profileAsync.error!, profileAsync.stackTrace!);
   }
 
-  final matches = RecipeMatchingService.matchAndRankRecipes(
+  var matches = RecipeMatchingService.matchAndRankRecipes(
     allRecipes: recipesAsync.requireValue,
     userIngredients: userIngredients,
     kitchenProfile: profileAsync.requireValue,
@@ -248,6 +252,17 @@ final matchedRecipesProvider = Provider<AsyncValue<List<RecipeMatch>>>((ref) {
     filterOnePanOnly: onePanOnly,
     filterLeftoverTag: leftoverTag,
   );
+
+  if (soloOnly) {
+    matches = matches.where((m) => m.isSoloSurvival).toList();
+  }
+  if (maxDuration != null) {
+    matches = matches
+        .where((m) =>
+            (m.recipe.prepTimeMinutes + m.recipe.cookTimeMinutes) <= maxDuration)
+        .toList();
+  }
+
   return AsyncValue.data(matches);
 });
 
