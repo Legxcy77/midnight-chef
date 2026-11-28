@@ -83,13 +83,15 @@ class RecipeMatchingService {
       // TIER 2 & TIER 3: INGREDIENT MATCHING (Deduplicated Unique Requirements)
       // =====================================================================
       final Set<String> matchedSet = {};
+      final Set<String> essentialIngredientIds = {};
       final Set<String> missingEssentialSet = {}; // Deduplicate repeated references
       final Map<String, String> substitutesUsed = {};
       int optionalMatchedCount = 0;
-      int essentialTotalCount = 0;
 
       for (final coreIng in recipe.coreIngredients) {
-        if (coreIng.isEssential) essentialTotalCount++;
+        if (coreIng.isEssential) {
+          essentialIngredientIds.add(coreIng.ingredientId);
+        }
 
         if (confirmedMap.containsKey(coreIng.ingredientId)) {
           matchedSet.add(coreIng.ingredientId);
@@ -129,7 +131,7 @@ class RecipeMatchingService {
       if (tier == MatchTier.notMatched) continue;
 
       final bool isSoloSurvival = recipe.isSoloSurvival ||
-          (tier == MatchTier.readyToCook && essentialTotalCount == 1);
+          (tier == MatchTier.readyToCook && essentialIngredientIds.length == 1);
 
       final List<String> safetyWarnings = [];
       if (!recipe.allergenVerified) {
@@ -172,27 +174,28 @@ class RecipeMatchingService {
     final restrictions = profile.dietaryRestrictions;
     if (restrictions.isEmpty) return false;
 
-    // 1. ตรวจ Allergen ระดับสูตรอาหาร
+    // 1. ตรวจ Allergen ระดับสูตรอาหาร และสถานะการยืนยันสารก่อภูมิแพ้
+    if (!recipe.allergenVerified) {
+      return true;
+    }
     if (recipe.allergens.any((a) => restrictions.contains(a))) {
       return true;
     }
 
-    // 2. ตรวจวัตถุดิบหลักทุกตัวในสูตร
+    // 2. ตรวจวัตถุดิบหลักทุกตัวในสูตร (หากไม่พบใน Catalog ให้ถือว่าไม่ปลอดภัยไว้ก่อน)
     for (final core in recipe.coreIngredients) {
       final item = catalog.findFreshById(core.ingredientId);
-      if (item != null) {
-        if (item.allergens.any((a) => restrictions.contains(a))) return true;
-        if (!item.allergenVerified && restrictions.isNotEmpty) return true;
-      }
+      if (item == null) return true;
+      if (item.allergens.any((a) => restrictions.contains(a))) return true;
+      if (!item.allergenVerified) return true;
     }
 
     // 3. ตรวจเครื่องปรุงและซอสทั้งหมดในสูตร (เช่น น้ำปลา / ซอสหอยนางรม -> contains_seafood)
     for (final pantry in recipe.pantryIngredients) {
       final pItem = catalog.findPantryById(pantry.pantryId);
-      if (pItem != null) {
-        if (pItem.allergens.any((a) => restrictions.contains(a))) return true;
-        if (!pItem.allergenVerified && restrictions.isNotEmpty) return true;
-      }
+      if (pItem == null) return true;
+      if (pItem.allergens.any((a) => restrictions.contains(a))) return true;
+      if (!pItem.allergenVerified) return true;
     }
 
     return false;

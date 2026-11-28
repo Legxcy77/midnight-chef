@@ -1,9 +1,19 @@
 """
-MidnightChef v2.0 — End-to-End Schema & Architectural Constraint Verification Suite
+MidnightChef v2.0 — Phase 1.1 Foundation & Data Integrity Verification Suite
 Validates:
-1. ingredients_catalog.json v2.0.0 (12 YOLO classes, aliases, allergens, capabilities, dietary blacklist)
-2. recipes_seed.json v2.0.0 (10 recipes, prep vs cook steps, dual-unit heat_control, condiment bounds)
-3. 3-Tier Matching Engine (Tier 1 Dietary/Capability Hard Filter, Tier 2 Solo Survival, Tier 3 Missing-1)
+1. ingredients_catalog.json v2.0.0:
+   - JSON syntax, required fields, unique canonical IDs, unique aliases across items
+   - Allergen metadata & allergen_verified flags
+   - YOLO class mappings & labels.txt consistency
+   - Equipment definitions & capabilities
+2. recipes_seed.json v2.0.0:
+   - Unique recipe IDs, positive nutrition & quantity bounds (min <= max)
+   - Referential integrity: core ingredient_id, pantry_id, substitutes, required_equipment, required_capabilities, leftover_chain_recipe_ids
+   - Prep vs Cook phases, dual-unit heat_control, completion_condition_th
+3. Safety & 3-Tier Matching Verification (Python mirror of Dart domain rules):
+   - Tier 1: Dietary restriction against core, pantry, substitutes, and unverified allergens
+   - Tier 2: Ready to Cook 100% & Solo Survival
+   - Tier 3: Missing exactly 1 unique essential main ingredient
 4. Conservative Condiment Scaling & Rough Portion Logic
 """
 
@@ -48,29 +58,75 @@ class MidnightChefV2VerificationTest(unittest.TestCase):
         with open(LABELS_PATH, "r", encoding="utf-8") as f:
             cls.labels = [line.strip() for line in f if line.strip()]
 
-    def test_v2_catalog_has_aliases_allergens_and_capabilities(self):
+    def test_v2_catalog_integrity_and_unique_ids(self):
         self.assertEqual(self.catalog["version"], "2.0.0")
-        self.assertEqual(len(self.catalog["fresh_ingredients"]), 12)
-        for idx, item in enumerate(self.catalog["fresh_ingredients"]):
+        fresh = self.catalog["fresh_ingredients"]
+        pantry = self.catalog["pantry_staples"]
+        equipment = self.catalog["equipment_catalog"]
+        blacklist = self.catalog["dietary_blacklist_catalog"]
+
+        self.assertEqual(len(fresh), 12)
+        self.assertEqual(len(self.labels), 12)
+
+        fresh_ids = [i["id"] for i in fresh]
+        pantry_ids = [i["id"] for i in pantry]
+        eq_ids = [i["id"] for i in equipment]
+        bl_ids = [i["id"] for i in blacklist]
+
+        self.assertEqual(len(fresh_ids), len(set(fresh_ids)), "Duplicate fresh ingredient IDs")
+        self.assertEqual(len(pantry_ids), len(set(pantry_ids)), "Duplicate pantry IDs")
+        self.assertEqual(len(eq_ids), len(set(eq_ids)), "Duplicate equipment IDs")
+        self.assertEqual(len(bl_ids), len(set(bl_ids)), "Duplicate dietary blacklist IDs")
+
+        seen_aliases = set()
+        for idx, item in enumerate(fresh):
             self.assertEqual(item["yolo_class_id"], idx)
             self.assertEqual(item["yolo_label"], self.labels[idx])
-            self.assertIn("aliases", item)
-            self.assertIn("allergens", item)
-            self.assertIn("allergen_verified", item)
-        for eq in self.catalog["equipment_catalog"]:
+            self.assertIsInstance(item["aliases"], list)
+            self.assertIsInstance(item["allergens"], list)
+            self.assertIsInstance(item["allergen_verified"], bool)
+            self.assertTrue(len(item["supported_prep_states"]) >= 1)
+            for alias in item["aliases"]:
+                self.assertNotIn(alias, seen_aliases, f"Duplicate alias: {alias}")
+                seen_aliases.add(alias)
+
+        for eq in equipment:
             self.assertTrue(len(eq["capabilities"]) >= 1)
 
-    def test_v2_all_10_recipes_have_prep_and_cook_phases_with_heat_control(self):
+    def test_v2_all_10_recipes_referential_and_schema_integrity(self):
         self.assertEqual(len(self.recipes), 10)
+        recipe_ids = [r["id"] for r in self.recipes]
+        self.assertEqual(len(recipe_ids), len(set(recipe_ids)), "Duplicate recipe IDs")
+
+        valid_fresh_ids = {i["id"] for i in self.catalog["fresh_ingredients"]}
+        valid_pantry_ids = {i["id"] for i in self.catalog["pantry_staples"]}
         valid_eq_ids = {eq["id"] for eq in self.catalog["equipment_catalog"]}
         valid_caps = {cap for eq in self.catalog["equipment_catalog"] for cap in eq["capabilities"]}
+        valid_recipe_ids = set(recipe_ids)
 
         for r in self.recipes:
+            self.assertGreater(r["base_servings"], 0)
+            self.assertGreater(r["nutrition_per_serving"]["calories_kcal"], 0)
+            self.assertIsInstance(r["allergen_verified"], bool)
             self.assertTrue(len(r["required_capabilities"]) >= 1)
+
             for cap in r["required_capabilities"]:
-                self.assertIn(cap, valid_caps)
+                self.assertIn(cap, valid_caps, f"Unknown capability {cap} in {r['id']}")
             for eq in r["required_equipment"]:
-                self.assertIn(eq, valid_eq_ids)
+                self.assertIn(eq, valid_eq_ids, f"Unknown equipment {eq} in {r['id']}")
+            for chain_id in r.get("leftover_chain_recipe_ids", []):
+                self.assertIn(chain_id, valid_recipe_ids, f"Unknown leftover chain {chain_id} in {r['id']}")
+
+            for core in r["core_ingredients"]:
+                self.assertIn(core["ingredient_id"], valid_fresh_ids)
+                self.assertGreater(core["amount_per_serving"], 0)
+                for sub in core.get("substitutes", []):
+                    self.assertIn(sub, valid_fresh_ids)
+
+            for pan in r["pantry_ingredients"]:
+                self.assertIn(pan["pantry_id"], valid_pantry_ids)
+                self.assertGreater(pan["amount_per_serving"], 0)
+                self.assertLessEqual(pan["min_amount"], pan["max_amount"])
 
             phases = [s["phase"] for s in r["steps"]]
             self.assertIn("prep", phases, f"{r['id']} must have a prep phase")

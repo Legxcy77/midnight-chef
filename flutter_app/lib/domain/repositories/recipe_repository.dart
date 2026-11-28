@@ -9,3 +9,4 @@ abstract interface class KitchenProfileRepository {
   Future<UserKitchenProfile> loadProfile(IngredientsCatalog catalog);
   Future<void> saveProfile(UserKitchenProfile profile);
 }
+

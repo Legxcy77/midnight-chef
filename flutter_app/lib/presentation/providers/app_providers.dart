@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/datasources/local_json_datasource.dart';
 import '../../data/repositories/local_recipe_repository.dart';
@@ -114,3 +115,99 @@ final matchedRecipesProvider = Provider<AsyncValue<List<RecipeMatch>>>((ref) {
   );
   return AsyncValue.data(matches);
 });
+
+class CookingSessionState {
+  final int currentStepIndex;
+  final int remainingSeconds;
+  final bool isTimerRunning;
+  final bool timerCompletedPrompt;
+
+  const CookingSessionState({
+    this.currentStepIndex = 0,
+    this.remainingSeconds = 0,
+    this.isTimerRunning = false,
+    this.timerCompletedPrompt = false,
+  });
+
+  CookingSessionState copyWith({
+    int? currentStepIndex,
+    int? remainingSeconds,
+    bool? isTimerRunning,
+    bool? timerCompletedPrompt,
+  }) {
+    return CookingSessionState(
+      currentStepIndex: currentStepIndex ?? this.currentStepIndex,
+      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      isTimerRunning: isTimerRunning ?? this.isTimerRunning,
+      timerCompletedPrompt: timerCompletedPrompt ?? this.timerCompletedPrompt,
+    );
+  }
+}
+
+/// Manages cooking step & timer state outside UI widget lifecycles.
+class CookingSessionNotifier extends StateNotifier<CookingSessionState> {
+  Timer? _timer;
+
+  CookingSessionNotifier() : super(const CookingSessionState());
+
+  void loadStep(int stepIndex, int? timerSeconds) {
+    _timer?.cancel();
+    state = CookingSessionState(
+      currentStepIndex: stepIndex,
+      remainingSeconds: timerSeconds ?? 0,
+      isTimerRunning: false,
+      timerCompletedPrompt: false,
+    );
+  }
+
+  void toggleTimer(int? defaultStepSeconds) {
+    if (state.isTimerRunning) {
+      _timer?.cancel();
+      state = state.copyWith(isTimerRunning: false);
+      return;
+    }
+    final int startSeconds =
+        state.remainingSeconds > 0 ? state.remainingSeconds : (defaultStepSeconds ?? 0);
+    if (startSeconds <= 0) return;
+
+    state = state.copyWith(
+      remainingSeconds: startSeconds,
+      isTimerRunning: true,
+      timerCompletedPrompt: false,
+    );
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (state.remainingSeconds > 1) {
+        state = state.copyWith(remainingSeconds: state.remainingSeconds - 1);
+      } else {
+        timer.cancel();
+        state = state.copyWith(
+          remainingSeconds: 0,
+          isTimerRunning: false,
+          timerCompletedPrompt: true,
+        );
+      }
+    });
+  }
+
+  void addOneMinute(int? defaultStepSeconds) {
+    _timer?.cancel();
+    state = state.copyWith(
+      remainingSeconds: state.remainingSeconds + 60,
+      isTimerRunning: false,
+      timerCompletedPrompt: false,
+    );
+    toggleTimer(defaultStepSeconds);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+final cookingSessionProvider =
+    StateNotifierProvider.autoDispose<CookingSessionNotifier, CookingSessionState>((ref) {
+  return CookingSessionNotifier();
+});
+

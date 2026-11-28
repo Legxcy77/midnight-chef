@@ -247,6 +247,21 @@ class IngredientsCatalog {
     return null;
   }
 
+  /// Canonicalize an ingredient reference by ID, YOLO label, Thai name, or alias.
+  FreshIngredientCatalogItem? resolveFreshByQuery(String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    for (final item in freshIngredients) {
+      if (item.id.toLowerCase() == normalized ||
+          item.yoloLabel.toLowerCase() == normalized ||
+          item.nameTh.toLowerCase() == normalized ||
+          item.aliases.any((a) => a.toLowerCase() == normalized)) {
+        return item;
+      }
+    }
+    return null;
+  }
+
   PantryCatalogItem? findPantryById(String id) {
     for (final item in pantryStaples) {
       if (item.id == id) return item;

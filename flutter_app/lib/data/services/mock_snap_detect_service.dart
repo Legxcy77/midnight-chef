@@ -73,3 +73,4 @@ class MockSnapDetectService implements SnapDetectService {
 
   bool get isCameraOpen => _cameraOpen;
 }
+

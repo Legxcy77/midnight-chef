@@ -36,3 +36,4 @@ abstract interface class SnapDetectService {
     SnapDetectConfig config = const SnapDetectConfig(),
   });
 }
+

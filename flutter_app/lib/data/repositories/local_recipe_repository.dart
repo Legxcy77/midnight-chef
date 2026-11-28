@@ -42,3 +42,4 @@ class LocalKitchenProfileRepository implements KitchenProfileRepository {
     _cachedProfile = profile;
   }
 }
+
