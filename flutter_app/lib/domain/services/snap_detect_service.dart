@@ -12,16 +12,44 @@ class SnapDetectConfig {
   });
 }
 
+enum SnapDetectErrorType {
+  permissionDenied,
+  cameraUnavailable,
+  captureFailed,
+  modelUnavailable,
+  inferenceFailed,
+  invalidImage,
+}
+
 class SnapDetectResult {
   final List<DetectedIngredient> detections;
   final bool isEmpty;
   final bool lowConfidenceFallbackTriggered;
+  final SnapDetectErrorType? errorType;
+  final String? errorMessageTh;
 
   const SnapDetectResult({
     required this.detections,
     required this.isEmpty,
     required this.lowConfidenceFallbackTriggered,
+    this.errorType,
+    this.errorMessageTh,
   });
+
+  bool get hasError => errorType != null;
+
+  factory SnapDetectResult.failure({
+    required SnapDetectErrorType errorType,
+    required String errorMessageTh,
+  }) {
+    return SnapDetectResult(
+      detections: const [],
+      isEmpty: true,
+      lowConfidenceFallbackTriggered: true,
+      errorType: errorType,
+      errorMessageTh: errorMessageTh,
+    );
+  }
 }
 
 /// สัญญาควบคุมวงจรชีวิตกล้องแบบ Snap & Detect:
@@ -36,4 +64,3 @@ abstract interface class SnapDetectService {
     SnapDetectConfig config = const SnapDetectConfig(),
   });
 }
-

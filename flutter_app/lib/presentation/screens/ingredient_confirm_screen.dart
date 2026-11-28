@@ -4,6 +4,16 @@ import '../../domain/models/recipe_models.dart';
 import '../../domain/services/snap_detect_service.dart';
 import '../../domain/services/yolo_evaluation_service.dart';
 
+class _PendingCandidate {
+  final DetectedIngredient detection;
+  final FreshIngredientCatalogItem catalogItem;
+
+  const _PendingCandidate({
+    required this.detection,
+    required this.catalogItem,
+  });
+}
+
 class IngredientConfirmScreen extends StatefulWidget {
   final IngredientsCatalog catalog;
   final SnapDetectService snapDetectService;
@@ -25,10 +35,12 @@ class IngredientConfirmScreen extends StatefulWidget {
 
 class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
   late Map<String, KitchenIngredient> _confirmedMap;
+  final List<_PendingCandidate> _pendingCandidates = [];
   List<AmbiguousDetection> _ambiguousItems = [];
   bool _torchEnabled = false;
   bool _isScanning = false;
   bool _showManualFallbackHint = false;
+  String? _errorMessage;
   String _searchQuery = '';
 
   @override
@@ -44,15 +56,29 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
     setState(() {
       _isScanning = true;
       _showManualFallbackHint = false;
+      _errorMessage = null;
     });
 
     final snapResult = await widget.snapDetectService.captureAndDetect(
       torchEnabled: _torchEnabled,
     );
 
+    if (!mounted) return;
+
+    if (snapResult.hasError) {
+      setState(() {
+        _isScanning = false;
+        _errorMessage = snapResult.errorMessageTh ?? 'เกิดข้อผิดพลาดในการสแกน';
+        _showManualFallbackHint = true;
+      });
+      return;
+    }
+
     if (snapResult.isEmpty) {
       setState(() {
         _isScanning = false;
+        _pendingCandidates.clear();
+        _ambiguousItems = [];
         _showManualFallbackHint = true;
       });
       return;
@@ -63,25 +89,70 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
       catalog: widget.catalog,
     );
 
+    // IMPORTANT: High-confidence detections NEVER bypass human confirmation.
+    // They are staged in _pendingCandidates with userConfirmed = false until explicitly confirmed.
+    final List<_PendingCandidate> staged = [];
+    for (final det in evalResult.highConfidenceDetections) {
+      final item = widget.catalog.findFreshByYoloClassId(det.yoloClassId);
+      if (item != null && !_confirmedMap.containsKey(item.id)) {
+        staged.add(_PendingCandidate(detection: det, catalogItem: item));
+      }
+    }
+
     setState(() {
       _isScanning = false;
+      _pendingCandidates
+        ..clear()
+        ..addAll(staged);
       _ambiguousItems = evalResult.ambiguousItems;
       _showManualFallbackHint = evalResult.requiresManualFallback;
+    });
+  }
 
-      // เพิ่มรายการที่ความมั่นใจสูงเข้าเป็นตัวเลือกให้ผู้ใช้ยืนยัน (Human-in-the-loop)
-      for (final det in evalResult.highConfidenceDetections) {
-        final item = widget.catalog.findFreshByYoloClassId(det.yoloClassId);
-        if (item != null && !_confirmedMap.containsKey(item.id)) {
-          _confirmedMap[item.id] = KitchenIngredient(
-            canonicalId: item.id,
-            nameTh: item.nameTh,
-            userConfirmed: true,
-            allergens: item.allergens,
-            allergenVerified: item.allergenVerified,
-            source: IngredientSource.detected,
-          );
-        }
+  void _confirmCandidate(_PendingCandidate candidate) {
+    final item = candidate.catalogItem;
+    final defaultPrep = item.supportedPrepStates.isNotEmpty
+        ? item.supportedPrepStates.first
+        : PreparationState.raw;
+
+    setState(() {
+      _pendingCandidates.remove(candidate);
+      _confirmedMap[item.id] = KitchenIngredient(
+        canonicalId: item.id,
+        nameTh: item.nameTh,
+        userConfirmed: true,
+        preparationState: defaultPrep,
+        allergens: item.allergens,
+        allergenVerified: item.allergenVerified,
+        source: IngredientSource.detected,
+      );
+    });
+  }
+
+  void _rejectCandidate(_PendingCandidate candidate) {
+    setState(() {
+      _pendingCandidates.remove(candidate);
+    });
+  }
+
+  void _confirmAllPending() {
+    setState(() {
+      for (final candidate in List<_PendingCandidate>.from(_pendingCandidates)) {
+        final item = candidate.catalogItem;
+        final defaultPrep = item.supportedPrepStates.isNotEmpty
+            ? item.supportedPrepStates.first
+            : PreparationState.raw;
+        _confirmedMap[item.id] = KitchenIngredient(
+          canonicalId: item.id,
+          nameTh: item.nameTh,
+          userConfirmed: true,
+          preparationState: defaultPrep,
+          allergens: item.allergens,
+          allergenVerified: item.allergenVerified,
+          source: IngredientSource.detected,
+        );
       }
+      _pendingCandidates.clear();
     });
   }
 
@@ -91,10 +162,14 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
       if (chosenCanonicalId != null) {
         final cat = widget.catalog.findFreshById(chosenCanonicalId);
         if (cat != null) {
+          final defaultPrep = cat.supportedPrepStates.isNotEmpty
+              ? cat.supportedPrepStates.first
+              : PreparationState.raw;
           _confirmedMap[cat.id] = KitchenIngredient(
             canonicalId: cat.id,
             nameTh: cat.nameTh,
             userConfirmed: true,
+            preparationState: defaultPrep,
             allergens: cat.allergens,
             allergenVerified: cat.allergenVerified,
             source: IngredientSource.detected,
@@ -107,10 +182,14 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
   void _toggleQuickTapIngredient(FreshIngredientCatalogItem item, bool selected) {
     setState(() {
       if (selected) {
+        final defaultPrep = item.supportedPrepStates.isNotEmpty
+            ? item.supportedPrepStates.first
+            : PreparationState.raw;
         _confirmedMap[item.id] = KitchenIngredient(
           canonicalId: item.id,
           nameTh: item.nameTh,
           userConfirmed: true,
+          preparationState: defaultPrep,
           allergens: item.allergens,
           allergenVerified: item.allergenVerified,
           source: IngredientSource.quickTap,
@@ -123,16 +202,11 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filteredCatalog = widget.catalog.freshIngredients.where((ing) {
-      if (_searchQuery.trim().isEmpty) return true;
-      final q = _searchQuery.trim().toLowerCase();
-      return ing.nameTh.toLowerCase().contains(q) ||
-          ing.aliases.any((a) => a.toLowerCase().contains(q));
-    }).toList();
+    final filteredCatalog = widget.catalog.searchFreshIngredients(_searchQuery);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('📷 Snap & Detect + ยืนยันวัตถุดิบ'),
+        title: const Text('Snap & Detect'),
         actions: [
           IconButton(
             tooltip: 'เปิด/ปิดไฟแฟลช (Torch)',
@@ -145,6 +219,7 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
           TextButton(
             onPressed: () => setState(() {
               _confirmedMap.clear();
+              _pendingCandidates.clear();
               _ambiguousItems.clear();
             }),
             child: const Text('ล้าง'),
@@ -159,7 +234,9 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFF27272A),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFF97316).withOpacity(0.5)),
+              border: Border.all(
+                color: const Color(0xFFF97316).withOpacity(0.5),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +247,7 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '💡 แฟลช: ${_torchEnabled ? "เปิดอยู่" : "ปิดอยู่"} · กล้องจะปิดทันทีหลังถ่ายเพื่อกันเครื่องร้อน (ผล AI เป็นเพียงคำแนะนำเบื้องต้น ไม่ใช่การตรวจความปลอดภัยทางอาหาร)',
+                  'แฟลช: ${_torchEnabled ? "เปิดอยู่" : "ปิดอยู่"} · ผลจาก AI เป็นเพียงคำแนะนำเบื้องต้นและไม่ถือเป็นการรับรองความปลอดภัยทางอาหาร',
                   style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                 ),
                 const SizedBox(height: 12),
@@ -196,7 +273,31 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
             ),
           ),
 
-          if (_showManualFallbackHint) ...[
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withOpacity(0.15),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFEF4444)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: Color(0xFFFCA5A5)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _errorMessage!,
+                      style: const TextStyle(color: Color(0xFFFCA5A5)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          if (_showManualFallbackHint && _errorMessage == null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -205,9 +306,86 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFF3B82F6)),
               ),
-              child: const Text(
-                'ℹ️ ความมั่นใจต่ำกว่าเกณฑ์ (หรือเป็นของแปรรูป/กระป๋อง) สามารถค้นหาหรือจิ้มเลือกวัตถุดิบด้านล่างได้ทันทีครับ',
-                style: TextStyle(fontSize: 13, color: Colors.white),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.lightBlueAccent),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'ไม่พบวัตถุดิบที่มั่นใจพอ สามารถค้นหาหรือแตะเลือกวัตถุดิบด้านล่างได้ทันที',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          // Pending High-Confidence Candidates (Require Explicit Human Confirmation)
+          if (_pendingCandidates.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withOpacity(0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF10B981)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'AI ตรวจพบวัตถุดิบ (รอคุณกดยืนยัน)',
+                          style: TextStyle(
+                            color: Color(0xFF34D399),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _confirmAllPending,
+                        child: const Text('ยืนยันทั้งหมด'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ..._pendingCandidates.map((cand) {
+                    final pct = (cand.detection.confidence * 100).round();
+                    return Card(
+                      color: const Color(0xFF18181B),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(cand.catalogItem.nameTh),
+                        subtitle: Text('ความมั่นใจของโมเดล: $pct%'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'ยืนยัน ${cand.catalogItem.nameTh}',
+                              icon: const Icon(
+                                Icons.check_circle,
+                                color: Color(0xFF10B981),
+                              ),
+                              onPressed: () => _confirmCandidate(cand),
+                            ),
+                            IconButton(
+                              tooltip: 'ปฏิเสธ ${cand.catalogItem.nameTh}',
+                              icon: const Icon(
+                                Icons.cancel,
+                                color: Color(0xFFEF4444),
+                              ),
+                              onPressed: () => _rejectCandidate(cand),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
               ),
             ),
           ],
@@ -225,7 +403,7 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    '🤔 AI ไม่แน่ใจ ช่วยกดยืนยันหน่อยครับ (Top-2 Disambiguation):',
+                    'AI ไม่แน่ใจ ช่วยกดยืนยัน (Top-2 Disambiguation):',
                     style: TextStyle(
                       color: Color(0xFFFBBF24),
                       fontWeight: FontWeight.bold,
@@ -243,20 +421,17 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                         ElevatedButton(
                           onPressed: () =>
                               _resolveAmbiguous(amb, amb.primaryCanonicalId),
-                          child: Text(
-                            '${first?.icon ?? ''} ${first?.nameTh ?? amb.primaryCanonicalId}',
-                          ),
+                          child: Text(first?.nameTh ?? amb.primaryCanonicalId),
                         ),
                         ElevatedButton(
                           onPressed: () =>
                               _resolveAmbiguous(amb, amb.secondaryCanonicalId),
-                          child: Text(
-                            '${second?.icon ?? ''} ${second?.nameTh ?? amb.secondaryCanonicalId}',
-                          ),
+                          child:
+                              Text(second?.nameTh ?? amb.secondaryCanonicalId),
                         ),
                         TextButton(
                           onPressed: () => _resolveAmbiguous(amb, null),
-                          child: const Text('ลบออก'),
+                          child: const Text('ปฏิเสธ'),
                         ),
                       ],
                     );
@@ -266,14 +441,16 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
             ),
           ],
 
-          // Confirmed Ingredients with Per-Ingredient Rough Portion & Prep State
           const SizedBox(height: 20),
           Text(
-            '✅ วัตถุดิบที่ยืนยันแล้ว (${_confirmedMap.length} รายการ)',
+            'วัตถุดิบที่ยืนยันแล้ว (${_confirmedMap.length} รายการ)',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           ..._confirmedMap.values.map((ing) {
+            final catItem = widget.catalog.findFreshById(ing.canonicalId);
+            final supportedStates =
+                catItem?.supportedPrepStates ?? const [PreparationState.raw];
             return Card(
               color: const Color(0xFF27272A),
               margin: const EdgeInsets.only(bottom: 8),
@@ -293,6 +470,7 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                           ),
                         ),
                         IconButton(
+                          tooltip: 'นำ ${ing.nameTh} ออก',
                           icon: const Icon(Icons.close, size: 18),
                           onPressed: () => setState(
                             () => _confirmedMap.remove(ing.canonicalId),
@@ -300,14 +478,12 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
                       children: RoughPortion.values.map((p) {
-                        final selected = ing.portion == p;
                         return ChoiceChip(
-                          selected: selected,
-                          label: Text('ปริมาณ: ${p.labelTh}'),
+                          selected: ing.portion == p,
+                          label: Text(p.labelTh),
                           onSelected: (_) {
                             setState(() {
                               _confirmedMap[ing.canonicalId] =
@@ -317,17 +493,34 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                         );
                       }).toList(),
                     ),
+                    if (supportedStates.length > 1) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: supportedStates.map((prep) {
+                          return ChoiceChip(
+                            selected: ing.preparationState == prep,
+                            label: Text(prep.labelTh),
+                            onSelected: (_) {
+                              setState(() {
+                                _confirmedMap[ing.canonicalId] =
+                                    ing.copyWith(preparationState: prep);
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
                   ],
                 ),
               ),
             );
           }),
 
-          // Manual Search & Quick Tap
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           TextField(
             decoration: InputDecoration(
-              hintText: 'ค้นหาวัตถุดิบ (เช่น หมูสับ, กะหล่ำ)...',
+              hintText: 'ค้นหาและแตะเลือกวัตถุดิบเพิ่มเติม...',
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: const Color(0xFF27272A),
@@ -346,7 +539,7 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
               final isSelected = _confirmedMap.containsKey(item.id);
               return FilterChip(
                 selected: isSelected,
-                label: Text('${item.icon} ${item.nameTh}'),
+                label: Text(item.nameTh),
                 onSelected: (sel) => _toggleQuickTapIngredient(item, sel),
               );
             }).toList(),
@@ -369,8 +562,9 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
               },
               icon: const Icon(Icons.check),
               label: Text(
-                'ยืนยันวัตถุดิบ (${_confirmedMap.length} อย่าง) ➔ จับคู่เมนู',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                'บันทึกเข้าครัว (${_confirmedMap.length} อย่าง) ➔ จับคู่เมนู',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ),

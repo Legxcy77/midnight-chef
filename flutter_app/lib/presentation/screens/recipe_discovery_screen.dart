@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/recipe_models.dart';
 import '../../domain/services/recipe_matching_service.dart';
 import '../providers/app_providers.dart';
+import 'ingredient_confirm_screen.dart';
 import 'manual_ingredient_input_screen.dart';
 import 'my_kitchen_screen.dart';
 import 'recipe_detail_screen.dart';
@@ -134,6 +135,38 @@ class RecipeDiscoveryScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      ActionChip(
+                        avatar: const Icon(Icons.camera_alt, size: 16, color: Colors.white),
+                        backgroundColor: const Color(0xFFF97316),
+                        label: const Text(
+                          'Snap & Detect',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => IngredientConfirmScreen(
+                                catalog: catalog,
+                                snapDetectService:
+                                    ref.read(snapDetectServiceProvider),
+                                initialConfirmedIngredients:
+                                    confirmedIngredients,
+                                onApply: (updated) {
+                                  ref
+                                      .read(kitchenProfileProvider.notifier)
+                                      .updateProfile(
+                                        profile.copyWith(ingredients: updated),
+                                      );
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 6),
                       ActionChip(
                         avatar: const Icon(Icons.edit, size: 16, color: Colors.white),
                         backgroundColor: const Color(0xFF10B981),
