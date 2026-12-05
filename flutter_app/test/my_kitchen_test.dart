@@ -203,7 +203,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Empty state visible initially
+      // Scroll to Fresh Ingredients section in the ListView
+      final listFinder = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('ยังไม่มีวัตถุดิบในครัวของคุณ'),
+        300,
+        scrollable: listFinder,
+      );
       expect(find.text('ยังไม่มีวัตถุดิบในครัวของคุณ'), findsOneWidget);
 
       // Search using alias "หมูบด" -> finds canonical "หมูสับ"
@@ -214,6 +220,11 @@ void main() {
 
       // Added ingredient appears with RoughPortion and supported PrepState
       expect(find.text('ยังไม่มีวัตถุดิบในครัวของคุณ'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('หมักปรุงรส'),
+        200,
+        scrollable: listFinder,
+      );
       expect(find.text('หมักปรุงรส'), findsOneWidget);
 
       // Remove ingredient

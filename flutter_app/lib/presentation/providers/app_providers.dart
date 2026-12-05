@@ -34,6 +34,10 @@ final kitchenProfileProvider =
   return KitchenProfileNotifier(ref);
 });
 
+/// Lightweight voice persona state ('buddy' or 'pro') synced from UserKitchenProfile
+/// when available, avoiding Hive initialization in isolated cooking-mode widget tests.
+final voicePersonaProvider = StateProvider<String>((ref) => 'buddy');
+
 class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile>> {
   final Ref _ref;
   late final Future<void> _initFuture;
@@ -50,6 +54,7 @@ class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile
       final profile =
           await _ref.read(kitchenProfileRepositoryProvider).loadProfile(catalog);
       if (!mounted) return;
+      _ref.read(voicePersonaProvider.notifier).state = profile.voicePersona;
       state = AsyncValue.data(profile);
     } catch (e, st) {
       if (!mounted) return;
@@ -183,6 +188,19 @@ class KitchenProfileNotifier extends StateNotifier<AsyncValue<UserKitchenProfile
     // Persist first; only update Riverpod state if storage write succeeds.
     await _ref.read(kitchenProfileRepositoryProvider).saveProfile(updated);
     state = AsyncValue.data(updated);
+  }
+
+  Future<void> setVoicePersona(String persona) async {
+    _ref.read(voicePersonaProvider.notifier).state = persona;
+    final current = state.valueOrNull;
+    if (current == null) return;
+    await updateProfile(current.copyWith(voicePersona: persona));
+  }
+
+  Future<void> completeKitchenSetup() async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    await updateProfile(current.copyWith(hasCompletedKitchenSetup: true));
   }
 
   Future<void> updateIngredientPortion(

@@ -126,6 +126,8 @@ class UserKitchenProfile {
   final Set<String> equipmentIds;
   final Set<String> dietaryRestrictions;
   final bool safetyDisclaimerAccepted;
+  final bool hasCompletedKitchenSetup;
+  final String voicePersona;
 
   const UserKitchenProfile({
     this.ingredients = const [],
@@ -133,6 +135,8 @@ class UserKitchenProfile {
     required this.equipmentIds,
     this.dietaryRestrictions = const {},
     this.safetyDisclaimerAccepted = true,
+    this.hasCompletedKitchenSetup = false,
+    this.voicePersona = 'buddy',
   });
 
   UserKitchenProfile copyWith({
@@ -141,6 +145,8 @@ class UserKitchenProfile {
     Set<String>? equipmentIds,
     Set<String>? dietaryRestrictions,
     bool? safetyDisclaimerAccepted,
+    bool? hasCompletedKitchenSetup,
+    String? voicePersona,
   }) {
     return UserKitchenProfile(
       ingredients: ingredients ?? this.ingredients,
@@ -149,6 +155,9 @@ class UserKitchenProfile {
       dietaryRestrictions: dietaryRestrictions ?? this.dietaryRestrictions,
       safetyDisclaimerAccepted:
           safetyDisclaimerAccepted ?? this.safetyDisclaimerAccepted,
+      hasCompletedKitchenSetup:
+          hasCompletedKitchenSetup ?? this.hasCompletedKitchenSetup,
+      voicePersona: voicePersona ?? this.voicePersona,
     );
   }
 
@@ -158,6 +167,8 @@ class UserKitchenProfile {
         'equipment_ids': equipmentIds.toList(),
         'dietary_restrictions': dietaryRestrictions.toList(),
         'safety_disclaimer_accepted': safetyDisclaimerAccepted,
+        'has_completed_kitchen_setup': hasCompletedKitchenSetup,
+        'voice_persona': voicePersona,
       };
 
   factory UserKitchenProfile.fromJson(Map<String, dynamic> json) {
@@ -177,6 +188,9 @@ class UserKitchenProfile {
               .toSet(),
       safetyDisclaimerAccepted:
           json['safety_disclaimer_accepted'] as bool? ?? true,
+      hasCompletedKitchenSetup:
+          json['has_completed_kitchen_setup'] as bool? ?? false,
+      voicePersona: json['voice_persona'] as String? ?? 'buddy',
     );
   }
 
@@ -537,6 +551,8 @@ class CookingStep {
   final String completionConditionTh;
   final int? timerSeconds; // Optional per step
   final String warningTipTh;
+  final String? voiceScriptTh;
+  final String? voiceScriptProTh;
 
   const CookingStep({
     required this.stepNumber,
@@ -549,9 +565,23 @@ class CookingStep {
     this.completionConditionTh = '',
     this.timerSeconds,
     this.warningTipTh = '',
+    this.voiceScriptTh,
+    this.voiceScriptProTh,
   });
 
   bool get isPrepPhase => phase == 'prep';
+
+  String speechTextForPersona(String persona) {
+    if (persona == 'pro' &&
+        voiceScriptProTh != null &&
+        voiceScriptProTh!.trim().isNotEmpty) {
+      return voiceScriptProTh!.trim();
+    }
+    if (voiceScriptTh != null && voiceScriptTh!.trim().isNotEmpty) {
+      return voiceScriptTh!.trim();
+    }
+    return instructionTh;
+  }
 
   factory CookingStep.fromJson(Map<String, dynamic> json) {
     return CookingStep(
@@ -567,6 +597,8 @@ class CookingStep {
       completionConditionTh: json['completion_condition_th'] as String? ?? '',
       timerSeconds: (json['timer_seconds'] as num?)?.toInt(),
       warningTipTh: json['warning_tip_th'] as String? ?? '',
+      voiceScriptTh: json['voice_script_th'] as String?,
+      voiceScriptProTh: json['voice_script_pro_th'] as String?,
     );
   }
 }
