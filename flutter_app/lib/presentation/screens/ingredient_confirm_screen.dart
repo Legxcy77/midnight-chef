@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/kitchen_scaler.dart';
 import '../../domain/models/recipe_models.dart';
 import '../../domain/services/snap_detect_service.dart';
@@ -14,6 +16,7 @@ class _PendingCandidate {
   });
 }
 
+/// Snap & Detect scanner + Human-in-the-loop confirmation matching Figma `04` & `05`.
 class IngredientConfirmScreen extends StatefulWidget {
   final IngredientsCatalog catalog;
   final SnapDetectService snapDetectService;
@@ -89,8 +92,7 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
       catalog: widget.catalog,
     );
 
-    // IMPORTANT: High-confidence detections NEVER bypass human confirmation.
-    // They are staged in _pendingCandidates with userConfirmed = false until explicitly confirmed.
+    // High-confidence detections NEVER bypass human confirmation.
     final List<_PendingCandidate> staged = [];
     for (final det in evalResult.highConfidenceDetections) {
       final item = widget.catalog.findFreshByYoloClassId(det.yoloClassId);
@@ -179,7 +181,8 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
     });
   }
 
-  void _toggleQuickTapIngredient(FreshIngredientCatalogItem item, bool selected) {
+  void _toggleQuickTapIngredient(
+      FreshIngredientCatalogItem item, bool selected) {
     setState(() {
       if (selected) {
         final defaultPrep = item.supportedPrepStates.isNotEmpty
@@ -205,145 +208,161 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
     final filteredCatalog = widget.catalog.searchFreshIngredients(_searchQuery);
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Snap & Detect'),
+        title: const Text('สแกน & ยืนยันวัตถุดิบ', style: AppTypography.titleMedium),
+        leading: IconButton(
+          icon: const Icon(Icons.chevron_left, size: 28),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         actions: [
           IconButton(
             tooltip: 'เปิด/ปิดไฟแฟลช (Torch)',
             icon: Icon(
               _torchEnabled ? Icons.flash_on : Icons.flash_off,
-              color: _torchEnabled ? const Color(0xFFFBBF24) : Colors.white70,
+              color: _torchEnabled ? AppColors.heatAmber : AppColors.inkSecondary,
             ),
             onPressed: () => setState(() => _torchEnabled = !_torchEnabled),
           ),
-          TextButton(
-            onPressed: () => setState(() {
-              _confirmedMap.clear();
-              _pendingCandidates.clear();
-              _ambiguousItems.clear();
-            }),
-            child: const Text('ล้าง'),
-          ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF27272A),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: const Color(0xFFF97316).withOpacity(0.5),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                const Text(
-                  'Snap & Detect (ถ่ายภาพนิ่งแล้วปิดกล้องทันที)',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'แฟลช: ${_torchEnabled ? "เปิดอยู่" : "ปิดอยู่"} · ผลจาก AI เป็นเพียงคำแนะนำเบื้องต้นและไม่ถือเป็นการรับรองความปลอดภัยทางอาหาร',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF97316),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: _isScanning ? null : _runSnapAndDetect,
-                    icon: const Icon(Icons.camera_alt),
-                    label: Text(
-                      _isScanning
-                          ? 'กำลังวิเคราะห์ภาพนิ่ง...'
-                          : 'ถ่ายภาพนิ่ง & ตรวจจับวัตถุดิบ',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                // 1. Figma 04 Snap & Detect Viewfinder Card
+                Container(
+                  height: 228,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF282522), Color(0xFF141210)],
                     ),
                   ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Rounded Scan Frame
+                      Positioned.fill(
+                        top: 20,
+                        bottom: 72,
+                        left: 28,
+                        right: 28,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                height: 2,
+                                margin: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.white.withValues(alpha: 0.5),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _isScanning
+                                    ? 'กำลังวิเคราะห์วัตถุดิบแบบออฟไลน์...'
+                                    : 'เล็งกล้องไปที่วัตถุดิบ 12 ชนิดในตู้เย็น',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Bottom Shutter Action inside viewfinder
+                      Positioned(
+                        bottom: 14,
+                        left: 20,
+                        right: 20,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.inkPrimary,
+                            minimumSize: const Size.fromHeight(44),
+                          ),
+                          onPressed: _isScanning ? null : _runSnapAndDetect,
+                          icon: _isScanning
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.camera_alt_outlined, size: 18),
+                          label: const Text('ถ่ายภาพนิ่ง & ตรวจจับวัตถุดิบ'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
 
-          if (_errorMessage != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFEF4444)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: Color(0xFFFCA5A5)),
-                  const SizedBox(width: 8),
-                  Expanded(
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.alertCoralBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.alertCoralBorder),
+                    ),
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(color: Color(0xFFFCA5A5)),
+                      style: const TextStyle(
+                        color: AppColors.alertCoral,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
 
-          if (_showManualFallbackHint && _errorMessage == null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF3B82F6).withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF3B82F6)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline, color: Colors.lightBlueAccent),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'ไม่พบวัตถุดิบที่มั่นใจพอ สามารถค้นหาหรือแตะเลือกวัตถุดิบด้านล่างได้ทันที',
-                      style: TextStyle(fontSize: 13),
+                if (_showManualFallbackHint) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.safetyAmberBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.safetyAmberBorder),
+                    ),
+                    child: const Text(
+                      'ภาพอาจแสงน้อยหรือไม่ชัดเจน — สามารถจิ้มเลือกวัตถุดิบด้านล่างเพิ่มเติมได้ทันที',
+                      style: TextStyle(
+                        color: AppColors.safetyAmber,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
 
-          // Pending High-Confidence Candidates (Require Explicit Human Confirmation)
-          if (_pendingCandidates.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF10B981)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                // 2. Pending High-Confidence Detections (Require Human Confirmation)
+                if (_pendingCandidates.isNotEmpty) ...[
+                  const SizedBox(height: 20),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Expanded(
                         child: Text(
                           'AI ตรวจพบวัตถุดิบ (รอคุณกดยืนยัน)',
-                          style: TextStyle(
-                            color: Color(0xFF34D399),
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: AppTypography.titleMedium,
                         ),
                       ),
                       TextButton(
@@ -353,222 +372,261 @@ class _IngredientConfirmScreenState extends State<IngredientConfirmScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ..._pendingCandidates.map((cand) {
-                    final pct = (cand.detection.confidence * 100).round();
-                    return Card(
-                      color: const Color(0xFF18181B),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text(cand.catalogItem.nameTh),
-                        subtitle: Text('ความมั่นใจของโมเดล: $pct%'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'ยืนยัน ${cand.catalogItem.nameTh}',
-                              icon: const Icon(
-                                Icons.check_circle,
-                                color: Color(0xFF10B981),
-                              ),
-                              onPressed: () => _confirmCandidate(cand),
+                  ..._pendingCandidates.map((candidate) {
+                    final pct =
+                        (candidate.detection.confidence * 100).round();
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  candidate.catalogItem.nameTh,
+                                  style: AppTypography.titleMedium,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'มั่นใจ $pct%',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.readyGreen,
+                                  ),
+                                ),
+                              ],
                             ),
-                            IconButton(
-                              tooltip: 'ปฏิเสธ ${cand.catalogItem.nameTh}',
-                              icon: const Icon(
-                                Icons.cancel,
-                                color: Color(0xFFEF4444),
-                              ),
-                              onPressed: () => _rejectCandidate(cand),
+                          ),
+                          IconButton(
+                            tooltip: 'ไม่เอา ${candidate.catalogItem.nameTh}',
+                            onPressed: () => _rejectCandidate(candidate),
+                            icon: const Icon(Icons.close,
+                                color: AppColors.inkSecondary),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton.filled(
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.inkPrimary,
+                              foregroundColor: Colors.white,
                             ),
-                          ],
-                        ),
+                            tooltip: 'ยืนยัน ${candidate.catalogItem.nameTh}',
+                            onPressed: () => _confirmCandidate(candidate),
+                            icon: const Icon(Icons.check, size: 18),
+                          ),
+                        ],
                       ),
                     );
                   }),
                 ],
-              ),
-            ),
-          ],
 
-          if (_ambiguousItems.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withOpacity(0.15),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFF59E0B)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                // 3. Ambiguous Top-2 Disambiguation Cards
+                if (_ambiguousItems.isNotEmpty) ...[
+                  const SizedBox(height: 18),
                   const Text(
-                    'AI ไม่แน่ใจ ช่วยกดยืนยัน (Top-2 Disambiguation):',
-                    style: TextStyle(
-                      color: Color(0xFFFBBF24),
-                      fontWeight: FontWeight.bold,
+                    'ไม่แน่ใจระหว่าง 2 อย่างนี้ กรุณาเลือก',
+                    style: AppTypography.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  ..._ambiguousItems.map((item) {
+                    final top1 = widget.catalog.findFreshById(item.primaryCanonicalId);
+                    final top2 = widget.catalog.findFreshById(item.secondaryCanonicalId);
+                    final pct = (item.rawDetection.confidence * 100).round();
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.safetyAmberBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: AppColors.safetyAmberBorder,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ระบบไม่แน่ใจ ($pct%) — ช่วยเลือกให้หน่อย:',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.safetyAmber,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              if (top1 != null)
+                                Expanded(
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(44),
+                                    ),
+                                    onPressed: () =>
+                                        _resolveAmbiguous(item, top1.id),
+                                    child: Text(top1.nameTh),
+                                  ),
+                                ),
+                              if (top1 != null && top2 != null)
+                                const SizedBox(width: 10),
+                              if (top2 != null)
+                                Expanded(
+                                  child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      minimumSize: const Size.fromHeight(44),
+                                    ),
+                                    onPressed: () =>
+                                        _resolveAmbiguous(item, top2.id),
+                                    child: Text(top2.nameTh),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => _resolveAmbiguous(item, null),
+                              child: const Text(
+                                'ปฏิเสธ',
+                                style: TextStyle(color: AppColors.alertCoral),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+
+                // 4. Confirmed Ingredients List
+                const SizedBox(height: 20),
+                Text(
+                  'วัตถุดิบที่ยืนยันแล้ว (${_confirmedMap.length} รายการ)',
+                  style: AppTypography.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                if (_confirmedMap.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: const Text(
+                      'ยังไม่มีวัตถุดิบที่ยืนยัน — กดสแกนด้านบนหรือเลือกเพิ่มด้านล่าง',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodySmall,
+                    ),
+                  )
+                else
+                  ..._confirmedMap.values.map((ing) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(ing.nameTh,
+                                    style: AppTypography.titleMedium),
+                              ),
+                              IconButton(
+                                tooltip: 'ลบ ${ing.nameTh}',
+                                onPressed: () => setState(
+                                    () => _confirmedMap.remove(ing.canonicalId)),
+                                icon: const Icon(Icons.close,
+                                    size: 18, color: AppColors.inkSecondary),
+                              ),
+                            ],
+                          ),
+                          Wrap(
+                            spacing: 8,
+                            children: RoughPortion.values.map((p) {
+                              return ChoiceChip(
+                                selected: ing.portion == p,
+                                label: Text(p.labelTh),
+                                onSelected: (_) => setState(() {
+                                  _confirmedMap[ing.canonicalId] =
+                                      ing.copyWith(portion: p);
+                                }),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+
+                // 5. Quick-Tap Manual Additions
+                const SizedBox(height: 20),
+                const Text('เพิ่มวัตถุดิบที่ตกหล่นเอง',
+                    style: AppTypography.titleMedium),
+                const SizedBox(height: 8),
+                TextField(
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  decoration: InputDecoration(
+                    hintText: 'ค้นหาวัตถุดิบ...',
+                    hintStyle: AppTypography.bodySmall,
+                    prefixIcon:
+                        const Icon(Icons.search, color: AppColors.inkSecondary),
+                    filled: true,
+                    fillColor: AppColors.surfaceSubtle,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  ..._ambiguousItems.map((amb) {
-                    final first =
-                        widget.catalog.findFreshById(amb.primaryCanonicalId);
-                    final second =
-                        widget.catalog.findFreshById(amb.secondaryCanonicalId);
-                    return Wrap(
-                      spacing: 8,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () =>
-                              _resolveAmbiguous(amb, amb.primaryCanonicalId),
-                          child: Text(first?.nameTh ?? amb.primaryCanonicalId),
-                        ),
-                        ElevatedButton(
-                          onPressed: () =>
-                              _resolveAmbiguous(amb, amb.secondaryCanonicalId),
-                          child:
-                              Text(second?.nameTh ?? amb.secondaryCanonicalId),
-                        ),
-                        TextButton(
-                          onPressed: () => _resolveAmbiguous(amb, null),
-                          child: const Text('ปฏิเสธ'),
-                        ),
-                      ],
-                    );
-                  }),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 20),
-          Text(
-            'วัตถุดิบที่ยืนยันแล้ว (${_confirmedMap.length} รายการ)',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          ..._confirmedMap.values.map((ing) {
-            final catItem = widget.catalog.findFreshById(ing.canonicalId);
-            final supportedStates =
-                catItem?.supportedPrepStates ?? const [PreparationState.raw];
-            return Card(
-              color: const Color(0xFF27272A),
-              margin: const EdgeInsets.only(bottom: 8),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          ing.nameTh,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'นำ ${ing.nameTh} ออก',
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: () => setState(
-                            () => _confirmedMap.remove(ing.canonicalId),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      children: RoughPortion.values.map((p) {
-                        return ChoiceChip(
-                          selected: ing.portion == p,
-                          label: Text(p.labelTh),
-                          onSelected: (_) {
-                            setState(() {
-                              _confirmedMap[ing.canonicalId] =
-                                  ing.copyWith(portion: p);
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    if (supportedStates.length > 1) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        children: supportedStates.map((prep) {
-                          return ChoiceChip(
-                            selected: ing.preparationState == prep,
-                            label: Text(prep.labelTh),
-                            onSelected: (_) {
-                              setState(() {
-                                _confirmedMap[ing.canonicalId] =
-                                    ing.copyWith(preparationState: prep);
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ],
                 ),
-              ),
-            );
-          }),
-
-          const SizedBox(height: 16),
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'ค้นหาและแตะเลือกวัตถุดิบเพิ่มเติม...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: const Color(0xFF27272A),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: filteredCatalog.map((item) {
+                    final selected = _confirmedMap.containsKey(item.id);
+                    return FilterChip(
+                      selected: selected,
+                      label: Text(item.nameTh),
+                      onSelected: (val) => _toggleQuickTapIngredient(item, val),
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
-            onChanged: (val) => setState(() => _searchQuery = val),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: filteredCatalog.map((item) {
-              final isSelected = _confirmedMap.containsKey(item.id);
-              return FilterChip(
-                selected: isSelected,
-                label: Text(item.nameTh),
-                onSelected: (sel) => _toggleQuickTapIngredient(item, sel),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: SizedBox(
-            height: 56,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981),
-                foregroundColor: Colors.white,
-              ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            decoration: const BoxDecoration(
+              color: AppColors.background,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: FilledButton(
               onPressed: () {
                 widget.onApply(_confirmedMap.values.toList());
                 Navigator.of(context).pop();
               },
-              icon: const Icon(Icons.check),
-              label: Text(
-                'บันทึกเข้าครัว (${_confirmedMap.length} อย่าง) ➔ จับคู่เมนู',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              child: Text('บันทึกเข้าครัว (${_confirmedMap.length} รายการ)'),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
