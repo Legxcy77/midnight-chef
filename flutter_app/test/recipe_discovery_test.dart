@@ -260,6 +260,8 @@ void main() {
       // Switch back to Tab 1 and open RecipeDetailScreen
       await tester.tap(find.textContaining('ทำได้เลย'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('ไข่ตุ๋นไมโครเวฟ'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('ไข่ตุ๋นไมโครเวฟ'));
       await tester.pumpAndSettle();
 
@@ -268,8 +270,18 @@ void main() {
       expect(find.text('200 kcal'), findsOneWidget);
 
       // Increment servings to 2 -> calories scale to 400 kcal
+      await tester.scrollUntilVisible(
+        find.byIcon(Icons.add),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byIcon(Icons.add));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('400 kcal'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('400 kcal'), findsOneWidget);
     });
   });

@@ -155,7 +155,7 @@ void main() {
     expect(find.text('ขาด 1 อย่าง (1)'), findsOneWidget);
 
     // 2. Open ManualIngredientInputScreen, search by alias "ไข่", select & confirm
-    await tester.tap(find.text('เลือกวัตถุดิบเอง'));
+    await tester.tap(find.text('เลือกเอง'));
     await tester.pumpAndSettle();
     expect(find.byType(ManualIngredientInputScreen), findsOneWidget);
 
@@ -171,11 +171,23 @@ void main() {
     expect(find.text('ไข่ตุ๋นไมโครเวฟ E2E'), findsOneWidget);
 
     // 4. Open RecipeDetailScreen and scale servings to 2
+    await tester.ensureVisible(find.text('ไข่ตุ๋นไมโครเวฟ E2E'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ไข่ตุ๋นไมโครเวฟ E2E'));
     await tester.pumpAndSettle();
     expect(find.byType(RecipeDetailScreen), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.add),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('440 kcal'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('440 kcal'), findsOneWidget);
 
     // 5. Enter CookingModeScreen (Prep Mode -> Cook Mode -> Quick Fix -> Complete)

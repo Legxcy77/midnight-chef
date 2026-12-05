@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/kitchen_scaler.dart';
 import '../../domain/models/recipe_models.dart';
 import '../providers/app_providers.dart';
 
-/// Offline manual ingredient selection screen independent of camera/ML.
+/// Offline manual ingredient selection screen matching Figma `03 Manual Input (1:4)`.
 class ManualIngredientInputScreen extends ConsumerStatefulWidget {
   const ManualIngredientInputScreen({super.key});
 
@@ -17,6 +19,7 @@ class _ManualIngredientInputScreenState
     extends ConsumerState<ManualIngredientInputScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  String _selectedCategory = 'all';
   final Map<String, KitchenIngredient> _stagedByCanonicalId = {};
   bool _initializedFromProfile = false;
   bool _isSaving = false;
@@ -98,8 +101,31 @@ class _ManualIngredientInputScreenState
     final profileAsync = ref.watch(kitchenProfileProvider);
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('เลือกวัตถุดิบเอง (Manual Input)'),
+        title: const Text('เลือกวัตถุดิบเอง', style: AppTypography.titleMedium),
+        leading: IconButton(
+          icon: const Icon(Icons.chevron_left, size: 28),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  'เลือกแล้ว ${_stagedByCanonicalId.length}',
+                  style: AppTypography.labelBold.copyWith(fontSize: 11),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: catalogAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -123,21 +149,43 @@ class _ManualIngredientInputScreenState
   }
 
   Widget _buildBody(BuildContext context, IngredientsCatalog catalog) {
-    final results = catalog.searchFreshIngredients(_query);
+    final searchResults = catalog.searchFreshIngredients(_query).where((item) {
+      if (_selectedCategory == 'all') return true;
+      if (_selectedCategory == 'meat_egg') {
+        return item.category == 'meat' || item.category == 'egg_dairy';
+      }
+      if (_selectedCategory == 'vegetable') {
+        return item.category == 'vegetable';
+      }
+      return item.category != 'meat' &&
+          item.category != 'egg_dairy' &&
+          item.category != 'vegetable';
+    }).toList();
+
+    final stagedList = _stagedByCanonicalId.values.toList();
+
+    final categories = const [
+      ('all', 'ทั้งหมด'),
+      ('meat_egg', 'เนื้อสัตว์ & ไข่'),
+      ('vegetable', 'ผัก'),
+      ('aromatics', 'เครื่องเทศ'),
+    ];
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
           child: TextField(
             controller: _searchController,
+            onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
-              hintText: 'ค้นหาชื่อไทย, ชื่ออังกฤษ, หรือคำเรียกอื่น (เช่น หมูบด)',
-              prefixIcon: const Icon(Icons.search),
+              hintText: 'ค้นหาวัตถุดิบในตู้เย็น (เช่น หมูบด, ไข่, คะน้า)...',
+              hintStyle: AppTypography.bodySmall,
+              prefixIcon: const Icon(Icons.search, color: AppColors.inkSecondary),
               suffixIcon: _query.isNotEmpty
                   ? IconButton(
                       tooltip: 'ล้างคำค้นหา',
-                      icon: const Icon(Icons.clear),
+                      icon: const Icon(Icons.clear, color: AppColors.inkSecondary),
                       onPressed: () {
                         _searchController.clear();
                         setState(() => _query = '');
@@ -145,42 +193,74 @@ class _ManualIngredientInputScreenState
                     )
                   : null,
               filled: true,
-              fillColor: const Color(0xFF27272A),
+              fillColor: AppColors.surfaceSubtle,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
             ),
-            onChanged: (val) => setState(() => _query = val),
           ),
         ),
+
+        // Category pills
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, index) {
+              final (key, label) = categories[index];
+              final active = _selectedCategory == key;
+              return InkWell(
+                onTap: () => setState(() => _selectedCategory = key),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.inkPrimary : AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? Colors.white : AppColors.inkSecondary,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             children: [
-              Text(
-                _query.trim().isEmpty
-                    ? 'รายการวัตถุดิบมาตรฐานทั้งหมด (${results.length})'
-                    : 'ผลการค้นหา (${results.length})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-              const SizedBox(height: 10),
-              if (results.isEmpty)
+              if (searchResults.isEmpty)
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF27272A),
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Row(
+                  child: const Column(
                     children: [
-                      Icon(Icons.search_off, color: Colors.white54),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'ไม่พบวัตถุดิบที่ตรงกับคำค้นหา ลองใช้คำอื่นหรือล้างคำค้นหา',
-                          style: TextStyle(color: Colors.white70),
-                        ),
+                      Icon(Icons.search_off, size: 32, color: AppColors.inkMuted),
+                      SizedBox(height: 8),
+                      Text(
+                        'ไม่พบวัตถุดิบที่ตรงกับคำค้นหา\nลองใช้ชื่อเรียกอื่นหรือล้างคำค้นหา',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodySmall,
                       ),
                     ],
                   ),
@@ -189,179 +269,155 @@ class _ManualIngredientInputScreenState
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: results.map((item) {
+                  children: searchResults.map((item) {
                     final selected = _stagedByCanonicalId.containsKey(item.id);
                     return ActionChip(
-                      avatar: Icon(
-                        selected ? Icons.check_circle : Icons.add_circle_outline,
-                        size: 18,
-                        color: selected ? const Color(0xFF10B981) : Colors.white,
-                      ),
                       backgroundColor: selected
-                          ? const Color(0xFF10B981).withOpacity(0.2)
-                          : const Color(0xFF27272A),
-                      label: Text(item.nameTh),
+                          ? AppColors.inkPrimary
+                          : AppColors.surfaceSubtle,
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      avatar: Icon(
+                        selected ? Icons.check_rounded : Icons.add_rounded,
+                        size: 16,
+                        color: selected ? Colors.white : AppColors.inkPrimary,
+                      ),
+                      label: Text(
+                        item.nameTh,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : AppColors.inkPrimary,
+                        ),
+                      ),
                       onPressed: () => _selectCatalogItem(item),
                     );
                   }).toList(),
                 ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Text(
-                'วัตถุดิบที่เลือกไว้ (${_stagedByCanonicalId.length})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                'วัตถุดิบที่เลือกไว้ (${stagedList.length})',
+                style: AppTypography.titleMedium,
               ),
               const SizedBox(height: 10),
-              if (_stagedByCanonicalId.isEmpty)
+              if (stagedList.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF27272A),
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  child: const Column(
-                    children: [
-                      Icon(Icons.playlist_add, size: 32, color: Colors.white38),
-                      SizedBox(height: 8),
-                      Text(
-                        'ยังไม่ได้เลือกวัตถุดิบ',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'แตะที่วัตถุดิบด้านบนเพื่อเพิ่มและกำหนดปริมาณ',
-                        style: TextStyle(color: Colors.white60, fontSize: 13),
-                      ),
-                    ],
+                  child: const Text(
+                    'ยังไม่ได้เลือกวัตถุดิบ — แตะที่รายการด้านบนเพื่อเพิ่มเข้าคลังครัว',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodySmall,
                   ),
                 )
               else
-                ..._stagedByCanonicalId.values.map((ing) {
-                  final catItem = catalog.findFreshById(ing.canonicalId);
-                  final supportedStates = catItem?.supportedPrepStates ??
+                ...stagedList.map((ing) {
+                  final catalogItem = catalog.findFreshById(ing.canonicalId);
+                  final supportedStates = catalogItem?.supportedPrepStates ??
                       const [PreparationState.raw];
 
-                  return Card(
-                    color: const Color(0xFF27272A),
+                  return Container(
                     margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.restaurant,
-                                size: 18,
-                                color: Color(0xFFF97316),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  ing.nameTh,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'นำ ${ing.nameTh} ออก',
-                                icon: const Icon(Icons.close, size: 20),
-                                onPressed: () => setState(() {
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(ing.nameTh,
+                                  style: AppTypography.titleMedium),
+                            ),
+                            IconButton(
+                              tooltip: 'ลบ ${ing.nameTh}',
+                              icon: const Icon(Icons.close,
+                                  size: 18, color: AppColors.inkSecondary),
+                              onPressed: () {
+                                setState(() {
                                   _stagedByCanonicalId.remove(ing.canonicalId);
-                                }),
-                              ),
-                            ],
-                          ),
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                        const Text('ปริมาณ:', style: AppTypography.bodySmall),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          children: RoughPortion.values.map((p) {
+                            return ChoiceChip(
+                              selected: ing.portion == p,
+                              label: Text(p.labelTh),
+                              onSelected: (_) {
+                                setState(() {
+                                  _stagedByCanonicalId[ing.canonicalId] =
+                                      ing.copyWith(portion: p);
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        if (supportedStates.length > 1) ...[
+                          const SizedBox(height: 8),
+                          const Text('สถานะ:', style: AppTypography.bodySmall),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 8,
-                            children: RoughPortion.values.map((p) {
+                            children: supportedStates.map((s) {
                               return ChoiceChip(
-                                selected: ing.portion == p,
-                                label: Text(p.labelTh),
+                                selected: ing.preparationState == s,
+                                label: Text(s.labelTh),
                                 onSelected: (_) {
                                   setState(() {
                                     _stagedByCanonicalId[ing.canonicalId] =
-                                        ing.copyWith(portion: p);
+                                        ing.copyWith(preparationState: s);
                                   });
                                 },
                               );
                             }).toList(),
                           ),
-                          if (supportedStates.length > 1) ...[
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              children: supportedStates.map((prep) {
-                                return ChoiceChip(
-                                  selected: ing.preparationState == prep,
-                                  label: Text(prep.labelTh),
-                                  onSelected: (_) {
-                                    setState(() {
-                                      _stagedByCanonicalId[ing.canonicalId] =
-                                          ing.copyWith(preparationState: prep);
-                                    });
-                                  },
-                                );
-                              }).toList(),
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
                   );
                 }),
             ],
           ),
         ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_saveErrorMessage != null) ...[
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444).withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFEF4444)),
-                    ),
-                    child: Text(
-                      _saveErrorMessage!,
-                      style: const TextStyle(color: Color(0xFFFCA5A5)),
-                    ),
-                  ),
-                ],
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: _isSaving ? null : () => _confirmAndSave(catalog),
-                    icon: const Icon(Icons.check),
-                    label: Text(
-                      _isSaving
-                          ? 'กำลังบันทึก...'
-                          : (_saveErrorMessage != null
-                              ? 'ลองบันทึกอีกครั้ง (${_stagedByCanonicalId.length} รายการ)'
-                              : 'ยืนยันวัตถุดิบ (${_stagedByCanonicalId.length} รายการ)'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+
+        if (_saveErrorMessage != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              _saveErrorMessage!,
+              style: const TextStyle(color: AppColors.alertCoral, fontSize: 13),
+            ),
+          ),
+
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: const BoxDecoration(
+            color: AppColors.background,
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: FilledButton(
+            onPressed: _isSaving ? null : () => _confirmAndSave(catalog),
+            child: Text(
+              _isSaving
+                  ? 'กำลังบันทึก...'
+                  : (_saveErrorMessage != null
+                      ? 'ลองบันทึกอีกครั้ง (${stagedList.length} รายการ)'
+                      : 'ยืนยันวัตถุดิบ (${stagedList.length} รายการ)'),
             ),
           ),
         ),
@@ -369,4 +425,3 @@ class _ManualIngredientInputScreenState
     );
   }
 }
-
