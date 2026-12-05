@@ -15,6 +15,7 @@ dependencies:
   image_picker: ^1.1.2
   wakelock_plus: ^1.2.8
   collection: ^1.18.0
+  audioplayers: ^6.1.0
 
 dev_dependencies:
   flutter_test:
@@ -27,4 +28,6 @@ flutter:
     - assets/data/ingredients_catalog.json
     - assets/data/recipes_seed.json
     - assets/ml/labels.txt
+    - assets/audio/buddy/
+    - assets/audio/pro/
 
